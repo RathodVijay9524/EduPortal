@@ -87,10 +87,15 @@ export const getRoleDisplayName = (role: UserRole | string): string => {
  * Check if user has multiple portal access roles
  */
 export const hasMultipleRoles = (roleOrRoles: UserRole | string | string[]): boolean => {
+  // Handle undefined/null values
+  if (!roleOrRoles) return false;
+  
   const roles = Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
   
   // Filter out roles that don't have separate portals
   const portalRoles = roles.filter(role => {
+    if (!role) return false; // Skip undefined/null roles
+    
     const roleStr = typeof role === 'string' ? role : role.toString();
     return roleStr.includes('ROLE_TEACHER') || 
            roleStr.includes('ROLE_STUDENT') || 
@@ -109,6 +114,12 @@ export const hasMultipleRoles = (roleOrRoles: UserRole | string | string[]): boo
  * Returns '/role-selection' if user has multiple roles
  */
 export const getPortalRoute = (roleOrRoles: UserRole | string | string[]): string => {
+  // Handle undefined/null values
+  if (!roleOrRoles) {
+    console.warn('getPortalRoute: roleOrRoles is undefined/null, redirecting to login');
+    return '/login';
+  }
+  
   const roles = Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
   
   // If user has multiple roles, show role selection

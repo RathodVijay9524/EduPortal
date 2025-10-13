@@ -22,6 +22,7 @@ import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
 // Super Admin Pages
 import SuperAdminDashboard from '../pages/super-admin/SuperAdminDashboard';
 import SchoolsManagement from '../pages/super-admin/SchoolsManagement';
+import WorkerManagement from '../pages/super-admin/WorkerManagement';
 
 // School Owner Pages
 import SchoolOwnerDashboard from '../pages/school-owner/SchoolOwnerDashboard';
@@ -83,7 +84,7 @@ const AppRoutes: React.FC = () => {
 
   // Redirect authenticated users from home to their portal
   const HomeRedirect = () => {
-    if (isAuthenticated && user) {
+    if (isAuthenticated && user && user.role) {
       return <Navigate to={getPortalRoute(user.role)} replace />;
     }
     return <LandingPage />;
@@ -108,6 +109,7 @@ const AppRoutes: React.FC = () => {
                 <Routes>
                   <Route path="dashboard" element={<SuperAdminDashboard />} />
                   <Route path="schools" element={<SchoolsManagement />} />
+                  <Route path="worker-management" element={<WorkerManagement />} />
                   <Route path="*" element={<Navigate to="/super-admin/dashboard" replace />} />
                 </Routes>
               </MainLayout>

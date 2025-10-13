@@ -60,7 +60,7 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
       if (!userRoles.includes('ROLE_ADMIN')) {
         // School owner can only assign these roles
         filteredRoles = roles.filter((role: Role) => 
-          ['ROLE_TEACHER', 'ROLE_STUDENT', 'ROLE_MANAGER'].includes(role.name)
+          ['ROLE_TEACHER', 'ROLE_STUDENT', 'ROLE_MANAGER', 'ROLE_PARENT'].includes(role.name)
         );
       }
       

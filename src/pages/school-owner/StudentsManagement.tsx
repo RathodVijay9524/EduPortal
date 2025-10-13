@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, Eye, Trash2, Users, CheckCircle, X, Clock, BookOpen, UserCog, Pause, RotateCcw, HardDrive } from 'lucide-react';
+import AddUserModal from '../../components/modals/AddUserModal';
+import api from '../../services/api';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import Input from '../../components/common/Input';
@@ -40,6 +42,7 @@ const StudentsManagement: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [showClassModal, setShowClassModal] = useState(false);
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
   const [modalStudent, setModalStudent] = useState<Student | null>(null);
 
   // Filter students by active tab (status) and selected role
@@ -152,8 +155,28 @@ const StudentsManagement: React.FC = () => {
   };
 
   const handleAddStudent = () => {
-    // TODO: Implement add student functionality
-    console.log('Add student clicked');
+    setShowAddUserModal(true);
+  };
+
+  const handleCreateUser = async (userData: any) => {
+    try {
+      const response = await api.post('/api/v1/workers', userData);
+      
+      if (response.status === 200 || response.status === 201) {
+        // Refresh the students list
+        dispatch(fetchStudents(filters));
+        
+        // Show success message
+        alert(`✅ User created successfully!\n\nUsername: ${userData.username}\nRole: ${userData.roles[0]}`);
+      } else {
+        throw new Error(response.data?.message || 'Failed to create user');
+      }
+    } catch (error: any) {
+      console.error('Error creating user:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to create user';
+      alert(`❌ Error: ${errorMessage}`);
+      throw error; // Re-throw to let the modal handle the error state
+    }
   };
 
   // Helper function to check if user is a student
@@ -248,6 +271,7 @@ const StudentsManagement: React.FC = () => {
     setShowDetailsModal(false);
     setShowRoleModal(false);
     setShowClassModal(false);
+    setShowAddUserModal(false);
     setModalStudent(null);
   };
 
@@ -753,6 +777,12 @@ const StudentsManagement: React.FC = () => {
           onSuccess={refreshStudents}
         />
       )}
+
+      <AddUserModal
+        isOpen={showAddUserModal}
+        onClose={closeModals}
+        onSubmit={handleCreateUser}
+      />
     </div>
   );
 };

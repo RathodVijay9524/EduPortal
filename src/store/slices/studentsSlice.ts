@@ -135,6 +135,40 @@ export const fetchStudents = createAsyncThunk(
   }
 );
 
+// Fetch workers by school owner using super-user role
+export const fetchWorkersBySchoolOwner = createAsyncThunk(
+  'students/fetchWorkersBySchoolOwner',
+  async ({ schoolOwnerId, filters }: { schoolOwnerId: number, filters: StudentFilters }, { getState }) => {
+    const state = getState() as any;
+    const user = state.auth.user;
+    
+    if (!user?.id) {
+      throw new Error('User not authenticated');
+    }
+
+    // Get workers filtered by school owner using super-user role
+    const params = new URLSearchParams();
+    params.append('page', (filters.page || 0).toString());
+    params.append('size', '100');
+
+    // Only add keyword search if provided
+    if (filters.keyword) {
+      params.append('keyword', filters.keyword);
+    }
+
+    // Use super-user endpoint with school owner ID
+    const apiUrl = `/api/v1/workers/superuser/${schoolOwnerId}/advanced-filter?${params}`;
+    console.log('🔍 Fetching workers for school owner with URL:', apiUrl);
+    console.log('🔍 School Owner ID:', schoolOwnerId);
+    console.log('🔍 Filters object:', filters);
+    
+    const response = await api.get(apiUrl);
+    console.log('📥 API Response - Workers for school owner:', response.data);
+    
+    return response.data;
+  }
+);
+
 export const searchStudents = createAsyncThunk(
   'students/searchStudents',
   async (filters: StudentFilters, { getState }) => {
@@ -307,6 +341,43 @@ const studentsSlice = createSlice({
       .addCase(fetchStudents.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message || 'Failed to fetch students';
+      })
+      // Fetch workers by school owner
+      .addCase(fetchWorkersBySchoolOwner.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchWorkersBySchoolOwner.fulfilled, (state, action) => {
+        state.loading = false;
+        // Handle the wrapped API response structure - store workers for selected school owner
+        const responseData = action.payload.data || action.payload;
+        const allWorkers = responseData.content || responseData || [];
+        
+        console.log('🔍 DEBUG - Workers for school owner from API:', allWorkers.length);
+        console.log('🔍 DEBUG - First 5 workers with ALL fields:');
+        allWorkers.slice(0, 5).forEach(w => {
+          console.log(`  - ${w.name}:`, {
+            roles: w.roles?.map(r => r.name || r).join(', '),
+            isDeleted: w.isDeleted,
+            deleted: w.deleted,
+            accountStatus: w.accountStatus,
+            active: w.active,
+            isActive: w.isActive
+          });
+        });
+        
+        // Store ALL workers for the selected school owner - no client-side filtering like userSlice
+        state.students = allWorkers;
+        state.pagination = {
+          currentPage: responseData.number || 0,
+          totalPages: responseData.totalPages || 0,
+          totalElements: responseData.totalElements || 0,
+          size: responseData.size || 10,
+        };
+      })
+      .addCase(fetchWorkersBySchoolOwner.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.error.message || 'Failed to fetch workers for school owner';
       })
       
       // Search students
