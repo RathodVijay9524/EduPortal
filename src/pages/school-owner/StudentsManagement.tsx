@@ -49,13 +49,13 @@ const StudentsManagement: React.FC = () => {
     if (activeTab !== 'all') {
       switch (activeTab) {
         case 'active':
-          matchesStatus = !worker.isDeleted && worker.accountStatus?.isActive === true;
+          matchesStatus = !worker.deleted && worker.accountStatus?.isActive === true;
           break;
         case 'deleted':
-          matchesStatus = worker.isDeleted === true;
+          matchesStatus = worker.deleted === true;
           break;
         case 'expired':
-          matchesStatus = !worker.isDeleted && worker.accountStatus?.isActive === false;
+          matchesStatus = !worker.deleted && worker.accountStatus?.isActive === false;
           break;
         default:
           matchesStatus = true;
@@ -156,10 +156,27 @@ const StudentsManagement: React.FC = () => {
     console.log('Add student clicked');
   };
 
+  // Helper function to check if user is a student
+  const isStudent = (worker: any) => {
+    if (!worker.roles || !Array.isArray(worker.roles)) {
+      return false;
+    }
+    return worker.roles.some((role: any) => {
+      const roleName = typeof role === 'string' ? role : (role?.name || '');
+      return roleName === 'ROLE_STUDENT' || roleName.includes('ROLE_STUDENT');
+    });
+  };
+
 
   const handleDeleteStudent = async (student: Student) => {
     if (window.confirm(`Are you sure you want to delete ${student.name}?`)) {
-      dispatch(deleteStudent(student.id));
+      try {
+        await dispatch(deleteStudent(student.id));
+        // Refresh the data after soft delete
+        dispatch(fetchStudents(filters));
+      } catch (error) {
+        console.error('Failed to delete student:', error);
+      }
     }
   };
 
@@ -245,7 +262,7 @@ const StudentsManagement: React.FC = () => {
   };
 
   const getStatusBadge = (student: Student) => {
-    if (student.isDeleted) {
+    if (student.deleted) {
       return <Badge variant="error">Deleted</Badge>;
     }
     
@@ -260,18 +277,47 @@ const StudentsManagement: React.FC = () => {
   };
 
   const getRoleBadge = (student: Student) => {
-    const studentRole = student.roles?.find(role => role.name === 'ROLE_STUDENT');
-    return studentRole ? <Badge variant="info">STUDENT</Badge> : <Badge variant="default">No Role</Badge>;
+    if (!student.roles || student.roles.length === 0) {
+      return <Badge variant="default">No Role</Badge>;
+    }
+
+    return (
+      <div className="flex flex-wrap gap-1">
+        {student.roles.map((role, index) => {
+          const roleName = typeof role === 'string' ? role : (role?.name || '');
+          let variant: 'success' | 'info' | 'warning' | 'error' | 'default' = 'default';
+          let displayName = roleName;
+
+          if (roleName.includes('ROLE_STUDENT')) {
+            variant = 'info';
+            displayName = 'STUDENT';
+          } else if (roleName.includes('ROLE_TEACHER')) {
+            variant = 'success';
+            displayName = 'TEACHER';
+          } else if (roleName.includes('ROLE_PARENT')) {
+            variant = 'warning';
+            displayName = 'PARENT';
+          } else if (roleName.includes('ROLE_MANAGER')) {
+            variant = 'error';
+            displayName = 'MANAGER';
+          } else {
+            displayName = roleName.replace('ROLE_', '');
+          }
+
+          return <Badge key={index} variant={variant}>{displayName}</Badge>;
+        })}
+      </div>
+    );
   };
 
   const getTabCount = (tab: 'all' | 'active' | 'deleted' | 'expired') => {
     switch (tab) {
       case 'active':
-        return students.filter(s => !s.isDeleted && s.accountStatus?.isActive === true).length;
+        return students.filter(s => !s.deleted && s.accountStatus?.isActive === true).length;
       case 'deleted':
-        return students.filter(s => s.isDeleted).length;
+        return students.filter(s => s.deleted === true).length;
       case 'expired':
-        return students.filter(s => !s.isDeleted && s.accountStatus?.isActive !== true).length;
+        return students.filter(s => !s.deleted && s.accountStatus?.isActive === false).length;
       case 'all':
       default:
         return students.length;
@@ -286,25 +332,25 @@ const StudentsManagement: React.FC = () => {
   }, [dispatch]);
 
   return (
-    <div className="p-6">
+    <div className="p-4">
       {/* Header Section - Exact match to Thymeleaf */}
-      <div className="flex justify-between items-start mb-6">
-    <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Student Management</h1>
-          <p className="text-gray-600">Manage all students in your school</p>
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <h1 className="text-3xl font-medium text-gray-900 mb-2">User Management</h1>
+          <p className="text-sm text-gray-600">Manage all users in your school</p>
         </div>
         <Button 
           onClick={handleAddStudent}
           className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2"
         >
           <Plus className="w-5 h-5" />
-          Add New Student
+          Add New User
         </Button>
       </div>
 
       {/* Error Alert */}
       {error && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
           <div className="flex justify-between items-start">
             <div>
               <h4 className="text-sm font-semibold text-red-800">Error</h4>
@@ -321,49 +367,61 @@ const StudentsManagement: React.FC = () => {
       )}
 
       <Card className="shadow-lg">
-        {/* Search Section - Exact match to Thymeleaf */}
-        <div className="mb-6">
+        {/* Search and Filter Section - 50/50 Layout */}
+        <div className="mb-4">
           <div className="flex items-center gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-          <Input
-                placeholder="Search students by name, email, username, or phone..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 pr-12 py-3 text-gray-700 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
-            {searchQuery && (
-              <button
-                onClick={handleClearSearch}
-                className="text-gray-500 hover:text-gray-700 font-medium"
-              >
-                × Clear
-              </button>
-            )}
-          </div>
+            {/* Search Input - 50% Space */}
+            <div className="w-1/2">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <Input
+                  placeholder="Search by name, email, username, or phone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 pr-12 py-3 text-gray-700 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                {/* Clear Button inside search */}
+                {searchQuery && (
+                  <button
+                    onClick={handleClearSearch}
+                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 font-medium"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-1 ml-1">
+                🔍 Search through all workers in your school
+              </p>
+            </div>
 
-          {/* Role Selection Dropdown */}
-          <div className="flex items-center gap-2">
-            <label htmlFor="roleFilter" className="text-sm font-medium text-gray-700 whitespace-nowrap">
-              Filter by Role:
-            </label>
-            <select
-              id="roleFilter"
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value as 'all' | 'students' | 'parents' | 'teachers')}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Roles</option>
-              <option value="students">Students Only</option>
-              <option value="parents">Parents Only</option>
-              <option value="teachers">Teachers Only</option>
-            </select>
+            {/* Role Filter - 50% Space */}
+            <div className="w-1/2">
+              <div className="flex items-center gap-2">
+                <label htmlFor="roleFilter" className="text-sm font-medium text-gray-700 whitespace-nowrap">
+                  Filter by Role:
+                </label>
+                <select
+                  id="roleFilter"
+                  value={selectedRole}
+                  onChange={(e) => setSelectedRole(e.target.value as 'all' | 'students' | 'parents' | 'teachers')}
+                  className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="all">All Roles</option>
+                  <option value="students">Students Only</option>
+                  <option value="parents">Parents Only</option>
+                  <option value="teachers">Teachers Only</option>
+                </select>
+              </div>
+              <p className="text-xs text-gray-500 mt-1 ml-1">
+                🎭 Filter workers by their assigned roles
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Filter Tabs - Exact match to Thymeleaf */}
-        <div className="mb-6 border-b border-gray-200">
+        <div className="mb-4 border-b border-gray-200">
           <nav className="-mb-px flex space-x-8">
             <button
               onClick={() => handleTabChange('all')}
@@ -374,7 +432,7 @@ const StudentsManagement: React.FC = () => {
               }`}
             >
               <Users className="w-4 h-4" />
-              All Students ({getTabCount('all')})
+              All Users ({getTabCount('all')})
             </button>
             <button
               onClick={() => handleTabChange('active')}
@@ -466,7 +524,7 @@ const StudentsManagement: React.FC = () => {
                             </div>
                           </div>
                           <div>
-                            <div className="text-sm font-semibold text-gray-900">{student.name}</div>
+                            <div className="text-sm text-gray-900">{student.name}</div>
                             <div className="text-sm text-gray-500">@{student.username}</div>
                           </div>
                         </div>
@@ -539,14 +597,16 @@ const StudentsManagement: React.FC = () => {
                                 View
                               </button>
 
-                              {/* Class Button */}
-                              <button
-                                onClick={() => openClassModal(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
-                              >
-                                <BookOpen className="w-3 h-3 mr-1" />
-                                Class
-                              </button>
+                              {/* Class Button - Only for Students */}
+                              {isStudent(student) && (
+                                <button
+                                  onClick={() => openClassModal(student)}
+                                  className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                                >
+                                  <BookOpen className="w-3 h-3 mr-1" />
+                                  Class
+                                </button>
+                              )}
 
                               {/* Roles Button */}
                               <button
@@ -571,14 +631,16 @@ const StudentsManagement: React.FC = () => {
                           {/* ALL TAB - Class, Roles, Delete */}
                           {activeTab === 'all' && (
                             <>
-                              {/* Class Button */}
-                              <button
-                                onClick={() => openClassModal(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
-                              >
-                                <BookOpen className="w-3 h-3 mr-1" />
-                                Class
-                              </button>
+                              {/* Class Button - Only for Students */}
+                              {isStudent(student) && (
+                                <button
+                                  onClick={() => openClassModal(student)}
+                                  className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                                >
+                                  <BookOpen className="w-3 h-3 mr-1" />
+                                  Class
+                                </button>
+                              )}
 
                               {/* Roles Button */}
                               <button

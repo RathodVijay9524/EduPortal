@@ -283,9 +283,16 @@ const studentsSlice = createSlice({
         const allWorkers = responseData.content || responseData || [];
         
         console.log('🔍 DEBUG - Total workers from API:', allWorkers.length);
-        console.log('🔍 DEBUG - First 5 workers with roles:');
+        console.log('🔍 DEBUG - First 5 workers with ALL fields:');
         allWorkers.slice(0, 5).forEach(w => {
-          console.log(`  - ${w.name}:`, w.roles?.map(r => r.name || r).join(', '));
+          console.log(`  - ${w.name}:`, {
+            roles: w.roles?.map(r => r.name || r).join(', '),
+            isDeleted: w.isDeleted,
+            deleted: w.deleted,
+            accountStatus: w.accountStatus,
+            active: w.active,
+            isActive: w.isActive
+          });
         });
         
         // Store ALL workers - no client-side filtering like userSlice

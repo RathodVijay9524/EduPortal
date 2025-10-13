@@ -55,21 +55,9 @@ const menuItems: MenuItem[] = [
     roles: [UserRole.SCHOOL_OWNER, UserRole.SUPER_USER, UserRole.ADMIN_STAFF],
   },
   {
-    label: 'Students',
+    label: 'Users',
     path: '/school-owner/students',
     icon: <Users className="w-5 h-5" />,
-    roles: [UserRole.SCHOOL_OWNER, UserRole.SUPER_USER, UserRole.ADMIN_STAFF],
-  },
-  {
-    label: 'Teachers',
-    path: '/school-owner/teachers',
-    icon: <GraduationCap className="w-5 h-5" />,
-    roles: [UserRole.SCHOOL_OWNER, UserRole.SUPER_USER, UserRole.ADMIN_STAFF],
-  },
-  {
-    label: 'Parents',
-    path: '/school-owner/parents',
-    icon: <UserCircle className="w-5 h-5" />,
     roles: [UserRole.SCHOOL_OWNER, UserRole.SUPER_USER, UserRole.ADMIN_STAFF],
   },
   {

@@ -24,9 +24,7 @@ const SchoolOwnerSidebar: React.FC = () => {
 
   const menuItems = [
     { label: 'Dashboard', path: '/school-owner/dashboard', icon: LayoutDashboard },
-    { label: 'Students', path: '/school-owner/students', icon: Users },
-    { label: 'Teachers', path: '/school-owner/teachers', icon: GraduationCap },
-    { label: 'Parents', path: '/school-owner/parents', icon: UserCircle },
+    { label: 'Users', path: '/school-owner/students', icon: Users },
     { label: 'Classes', path: '/school-owner/classes', icon: BookOpen },
     { label: 'Subjects', path: '/school-owner/subjects', icon: FileText },
     { label: 'Attendance', path: '/school-owner/attendance', icon: Calendar },
