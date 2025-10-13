@@ -12,7 +12,7 @@ const SchoolOwnerLayout: React.FC<SchoolOwnerLayoutProps> = ({ children }) => {
       <SchoolOwnerSidebar />
       <div className="ml-62">
         <SchoolOwnerNavbar />
-        <main className="pt-10 min-h-screen">
+        <main className="pt-0 min-h-screen">
           <div className="p-8">
             {children}
           </div>

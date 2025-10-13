@@ -311,16 +311,42 @@ const StudentsManagement: React.FC = () => {
   };
 
   const getTabCount = (tab: 'all' | 'active' | 'deleted' | 'expired') => {
+    // First filter by role, then by status - this ensures counts reflect selected role
+    const roleFilteredStudents = students.filter(worker => {
+      // If no role filter selected, show all
+      if (selectedRole === 'all') return true;
+      
+      if (!worker.roles || !Array.isArray(worker.roles)) {
+        return false;
+      }
+      
+      return worker.roles.some((role: any) => {
+        const roleName = typeof role === 'string' ? role : (role?.name || '');
+        
+        switch (selectedRole) {
+          case 'students':
+            return roleName === 'ROLE_STUDENT' || roleName.includes('ROLE_STUDENT');
+          case 'parents':
+            return roleName === 'ROLE_PARENT' || roleName.includes('ROLE_PARENT');
+          case 'teachers':
+            return roleName === 'ROLE_TEACHER' || roleName.includes('ROLE_TEACHER');
+          default:
+            return true;
+        }
+      });
+    });
+
+    // Now filter by status within the role-filtered students
     switch (tab) {
       case 'active':
-        return students.filter(s => !s.deleted && s.accountStatus?.isActive === true).length;
+        return roleFilteredStudents.filter(s => !s.deleted && s.accountStatus?.isActive === true).length;
       case 'deleted':
-        return students.filter(s => s.deleted === true).length;
+        return roleFilteredStudents.filter(s => s.deleted === true).length;
       case 'expired':
-        return students.filter(s => !s.deleted && s.accountStatus?.isActive === false).length;
+        return roleFilteredStudents.filter(s => !s.deleted && s.accountStatus?.isActive === false).length;
       case 'all':
       default:
-        return students.length;
+        return roleFilteredStudents.length;
     }
   };
 
@@ -336,8 +362,8 @@ const StudentsManagement: React.FC = () => {
       {/* Header Section - Exact match to Thymeleaf */}
       <div className="flex justify-between items-start mb-4">
         <div>
-          <h1 className="text-3xl font-medium text-gray-900 mb-2">User Management</h1>
-          <p className="text-sm text-gray-600">Manage all users in your school</p>
+          <h1 className="text-1xl font-medium text-gray-900 mb-2">User Management</h1>
+          <p className="text-sm text-gray-600">Manage all users in your school(Students, Teachers, And Parents)</p>
         </div>
         <Button 
           onClick={handleAddStudent}
