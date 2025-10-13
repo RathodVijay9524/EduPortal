@@ -1,84 +1,672 @@
-import React, { useState } from 'react';
-import { Plus, Search, Eye, Edit, Trash2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Search, Eye, Trash2, Users, CheckCircle, X, Clock, BookOpen, UserCog, Pause, RotateCcw, HardDrive } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import Input from '../../components/common/Input';
 import Badge from '../../components/common/Badge';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { selectUser } from '../../store/slices/authSlice';
+import {
+  fetchStudents,
+  searchStudents,
+  setFilters,
+  clearError,
+  deleteStudent,
+  restoreStudent,
+  hardDeleteStudent,
+  updateStudentStatus,
+} from '../../store/slices/studentsSlice';
+import type { Student, StudentFilters } from '../../store/slices/studentsSlice';
+import StudentDetailsModal from '../../components/modals/StudentDetailsModal';
+import RoleEditorModal from '../../components/modals/RoleEditorModal';
+import ClassAssignmentModal from '../../components/modals/ClassAssignmentModal';
 
 const StudentsManagement: React.FC = () => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
+  const { 
+    students, 
+    loading, 
+    error, 
+    pagination, 
+    filters
+  } = useAppSelector(state => state.students);
 
-  const students = [
-    { id: 1, name: 'Alice Johnson', class: 'Grade 10-A', rollNo: '101', email: 'alice@example.com', status: 'Active' },
-    { id: 2, name: 'Bob Smith', class: 'Grade 10-B', rollNo: '102', email: 'bob@example.com', status: 'Active' },
-    { id: 3, name: 'Charlie Brown', class: 'Grade 9-A', rollNo: '201', email: 'charlie@example.com', status: 'Active' },
-  ];
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'deleted' | 'expired'>('all');
+  const [selectedRole, setSelectedRole] = useState<'all' | 'students' | 'parents' | 'teachers'>('all');
+  
+  // Modal states
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showRoleModal, setShowRoleModal] = useState(false);
+  const [showClassModal, setShowClassModal] = useState(false);
+  const [modalStudent, setModalStudent] = useState<Student | null>(null);
+
+  // Filter students by active tab (status) and selected role
+  const filteredStudents = students.filter(worker => {
+    // First filter by status tab (All, Active, Deleted, Expired)
+    let matchesStatus = true;
+    if (activeTab !== 'all') {
+      switch (activeTab) {
+        case 'active':
+          matchesStatus = !worker.isDeleted && worker.accountStatus?.isActive === true;
+          break;
+        case 'deleted':
+          matchesStatus = worker.isDeleted === true;
+          break;
+        case 'expired':
+          matchesStatus = !worker.isDeleted && worker.accountStatus?.isActive === false;
+          break;
+        default:
+          matchesStatus = true;
+      }
+    }
+    
+    if (!matchesStatus) return false;
+
+    // Then filter by role (All, Students, Parents, Teachers)
+    if (selectedRole === 'all') return true;
+    
+    if (!worker.roles || !Array.isArray(worker.roles)) {
+      console.log('❌ Worker has no roles:', worker.name);
+      return false;
+    }
+    
+    const hasRole = worker.roles.some(role => {
+      const roleName = typeof role === 'string' ? role : (role?.name || '');
+      
+      let matches = false;
+      switch (selectedRole) {
+        case 'students':
+          matches = roleName === 'ROLE_STUDENT' || roleName.includes('ROLE_STUDENT');
+          break;
+        case 'parents':
+          matches = roleName === 'ROLE_PARENT' || roleName.includes('ROLE_PARENT');
+          break;
+        case 'teachers':
+          matches = roleName === 'ROLE_TEACHER' || roleName.includes('ROLE_TEACHER');
+          break;
+        default:
+          matches = true;
+      }
+      
+      if (matches) {
+        console.log(`✅ Found ${selectedRole}: ${worker.name} with role: ${roleName}`);
+      }
+      
+      return matches;
+    });
+    
+    if (!hasRole) {
+      console.log(`❌ ${worker.name} roles:`, worker.roles.map(r => typeof r === 'string' ? r : r?.name));
+    }
+    
+    return hasRole;
+  });
+
+  console.log(`🔍 Filtering by tab: ${activeTab}, role: ${selectedRole}`);
+  console.log(`📊 Total workers: ${students.length}`);
+  console.log(`📊 Filtered workers: ${filteredStudents.length}`);
+
+  // Load students on component mount and when filters change
+  useEffect(() => {
+    if (user?.id) {
+      console.log('🔄 Loading students with filters:', filters);
+      if (searchQuery.trim()) {
+        dispatch(searchStudents(filters));
+      } else {
+        dispatch(fetchStudents(filters));
+      }
+    }
+  }, [dispatch, user?.id, filters]);
+
+  // Handle search with debounce
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (searchQuery.trim()) {
+        dispatch(setFilters({ keyword: searchQuery, page: 0 }));
+      } else {
+        dispatch(setFilters({ keyword: '', page: 0 }));
+      }
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery, dispatch]);
+
+  const handleTabChange = (tab: 'all' | 'active' | 'deleted' | 'expired') => {
+    console.log('🔄 Tab changed to:', tab);
+    setActiveTab(tab);
+    setSearchQuery(''); // Clear search when changing tabs
+    
+    // Don't send any filters to backend - we'll filter on frontend
+    // Just keep the current filters as is
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    dispatch(setFilters({ keyword: '', page: 0 }));
+  };
+
+  const handlePageChange = (page: number) => {
+    dispatch(setFilters({ page }));
+  };
+
+  const handleAddStudent = () => {
+    // TODO: Implement add student functionality
+    console.log('Add student clicked');
+  };
+
+
+  const handleDeleteStudent = async (student: Student) => {
+    if (window.confirm(`Are you sure you want to delete ${student.name}?`)) {
+      dispatch(deleteStudent(student.id));
+    }
+  };
+
+  const handleRestoreStudent = async (student: Student) => {
+    if (window.confirm(`Are you sure you want to restore ${student.name}?`)) {
+      try {
+        await dispatch(restoreStudent(student.id));
+        // Refresh the current tab data after restore
+        dispatch(fetchStudents(filters));
+      } catch (error) {
+        console.error('Failed to restore student:', error);
+      }
+    }
+  };
+
+  const handleDeactivateStudent = async (student: Student) => {
+    if (window.confirm(`Are you sure you want to deactivate ${student.name}?`)) {
+      try {
+        await dispatch(updateStudentStatus({ id: student.id, isActive: false }));
+        // Refresh the current tab data after deactivation
+        dispatch(fetchStudents(filters));
+      } catch (error) {
+        console.error('Failed to deactivate student:', error);
+      }
+    }
+  };
+
+  const handleActivateStudent = async (student: Student) => {
+    if (window.confirm(`Are you sure you want to activate ${student.name}?`)) {
+      try {
+        await dispatch(updateStudentStatus({ id: student.id, isActive: true }));
+        // Refresh the current tab data after activation
+        dispatch(fetchStudents(filters));
+      } catch (error) {
+        console.error('Failed to activate student:', error);
+      }
+    }
+  };
+
+  const handleHardDeleteStudent = async (student: Student) => {
+    if (window.confirm(`Are you sure you want to PERMANENTLY DELETE ${student.name}? This action cannot be undone!`)) {
+      try {
+        await dispatch(hardDeleteStudent(student.id));
+        // Refresh the current tab data after hard delete
+        dispatch(fetchStudents(filters));
+      } catch (error) {
+        console.error('Failed to hard delete student:', error);
+      }
+    }
+  };
+
+  // Modal handlers
+  const openDetailsModal = (student: Student) => {
+    setModalStudent(student);
+    setShowDetailsModal(true);
+  };
+
+  const openRoleModal = (student: Student) => {
+    setModalStudent(student);
+    setShowRoleModal(true);
+  };
+
+  const openClassModal = (student: Student) => {
+    setModalStudent(student);
+    setShowClassModal(true);
+  };
+
+  const closeModals = () => {
+    setShowDetailsModal(false);
+    setShowRoleModal(false);
+    setShowClassModal(false);
+    setModalStudent(null);
+  };
+
+  const refreshStudents = () => {
+    if (user?.id) {
+      if (searchQuery.trim()) {
+        dispatch(searchStudents(filters));
+      } else {
+        dispatch(fetchStudents(filters));
+      }
+    }
+  };
+
+  const getStatusBadge = (student: Student) => {
+    if (student.isDeleted) {
+      return <Badge variant="error">Deleted</Badge>;
+    }
+    
+    // Handle AccountStatus object with isActive boolean
+    if (student.accountStatus?.isActive === true) {
+      return <Badge variant="success">Active</Badge>;
+    } else if (student.accountStatus?.isActive === false) {
+      return <Badge variant="warning">Inactive</Badge>;
+    } else {
+      return <Badge variant="info">Unknown</Badge>;
+    }
+  };
+
+  const getRoleBadge = (student: Student) => {
+    const studentRole = student.roles?.find(role => role.name === 'ROLE_STUDENT');
+    return studentRole ? <Badge variant="info">STUDENT</Badge> : <Badge variant="default">No Role</Badge>;
+  };
+
+  const getTabCount = (tab: 'all' | 'active' | 'deleted' | 'expired') => {
+    switch (tab) {
+      case 'active':
+        return students.filter(s => !s.isDeleted && s.accountStatus?.isActive === true).length;
+      case 'deleted':
+        return students.filter(s => s.isDeleted).length;
+      case 'expired':
+        return students.filter(s => !s.isDeleted && s.accountStatus?.isActive !== true).length;
+      case 'all':
+      default:
+        return students.length;
+    }
+  };
+
+  // Clear error when component unmounts
+  useEffect(() => {
+    return () => {
+      dispatch(clearError());
+    };
+  }, [dispatch]);
 
   return (
+    <div className="p-6">
+      {/* Header Section - Exact match to Thymeleaf */}
+      <div className="flex justify-between items-start mb-6">
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Students Management</h1>
-          <p className="text-gray-600 mt-1">Manage all students in your school</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Student Management</h1>
+          <p className="text-gray-600">Manage all students in your school</p>
         </div>
-        <Button icon={<Plus className="w-5 h-5" />}>
-          Add Student
+        <Button 
+          onClick={handleAddStudent}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2"
+        >
+          <Plus className="w-5 h-5" />
+          Add New Student
         </Button>
       </div>
 
-      <Card>
+      {/* Error Alert */}
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="flex justify-between items-start">
+            <div>
+              <h4 className="text-sm font-semibold text-red-800">Error</h4>
+              <p className="text-sm text-red-700 mt-1">{error}</p>
+            </div>
+            <button
+              onClick={() => dispatch(clearError())}
+              className="text-red-600 hover:text-red-800 text-xl"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Card className="shadow-lg">
+        {/* Search Section - Exact match to Thymeleaf */}
         <div className="mb-6">
+          <div className="flex items-center gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
           <Input
-            placeholder="Search students..."
+                placeholder="Search students by name, email, username, or phone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            icon={<Search className="w-5 h-5 text-gray-400" />}
+                className="pl-10 pr-12 py-3 text-gray-700 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
         </div>
+            {searchQuery && (
+              <button
+                onClick={handleClearSearch}
+                className="text-gray-500 hover:text-gray-700 font-medium"
+              >
+                × Clear
+              </button>
+            )}
+          </div>
 
+          {/* Role Selection Dropdown */}
+          <div className="flex items-center gap-2">
+            <label htmlFor="roleFilter" className="text-sm font-medium text-gray-700 whitespace-nowrap">
+              Filter by Role:
+            </label>
+            <select
+              id="roleFilter"
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value as 'all' | 'students' | 'parents' | 'teachers')}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Roles</option>
+              <option value="students">Students Only</option>
+              <option value="parents">Parents Only</option>
+              <option value="teachers">Teachers Only</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Filter Tabs - Exact match to Thymeleaf */}
+        <div className="mb-6 border-b border-gray-200">
+          <nav className="-mb-px flex space-x-8">
+            <button
+              onClick={() => handleTabChange('all')}
+              className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'all'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              All Students ({getTabCount('all')})
+            </button>
+            <button
+              onClick={() => handleTabChange('active')}
+              className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'active'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <CheckCircle className="w-4 h-4" />
+              Active ({getTabCount('active')})
+            </button>
+            <button
+              onClick={() => handleTabChange('deleted')}
+              className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'deleted'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <X className="w-4 h-4" />
+              Deleted ({getTabCount('deleted')})
+            </button>
+            <button
+              onClick={() => handleTabChange('expired')}
+              className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'expired'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              Expired ({getTabCount('expired')})
+            </button>
+          </nav>
+        </div>
+
+        {/* Loading State */}
+        {loading && (
+          <div className="flex justify-center items-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <span className="ml-2 text-gray-600">Loading students...</span>
+          </div>
+        )}
+
+        {/* Students Table - Exact match to Thymeleaf */}
+        {!loading && (
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Roll No</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Class</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    STUDENT
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    CONTACT
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    STATUS
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    ROLES
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    ACTIONS
+                  </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {students.map((student) => (
+                {filteredStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                      <Users className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                      <p className="text-lg font-medium">No {selectedRole === 'all' ? 'workers' : selectedRole} found</p>
+                      <p className="text-sm">Try changing the filter or search term</p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStudents.map((student) => (
                 <tr key={student.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-600">{student.rollNo}</td>
+                      {/* STUDENT Column */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center space-x-4">
+                          <div className="flex-shrink-0">
+                            <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                              <span className="text-lg font-medium text-blue-600">
+                                {student.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-gray-900">{student.name}</div>
+                            <div className="text-sm text-gray-500">@{student.username}</div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* CONTACT Column */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{student.email}</div>
+                        {student.phoNo && (
+                          <div className="text-sm text-gray-500">{student.phoNo}</div>
+                        )}
+                      </td>
+
+                      {/* STATUS Column */}
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="font-medium text-gray-900">{student.name}</div>
+                        {getStatusBadge(student)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-600">{student.class}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-600">{student.email}</td>
+
+                      {/* ROLES Column */}
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <Badge variant="success">{student.status}</Badge>
+                        {getRoleBadge(student)}
                   </td>
+
+                      {/* ACTIONS Column - Tab-specific operations */}
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex space-x-2">
-                      <button className="text-blue-600 hover:text-blue-900"><Eye className="w-5 h-5" /></button>
-                      <button className="text-green-600 hover:text-green-900"><Edit className="w-5 h-5" /></button>
-                      <button className="text-red-600 hover:text-red-900"><Trash2 className="w-5 h-5" /></button>
+                          {/* DELETED TAB - Only Restore and Hard Delete */}
+                          {activeTab === 'deleted' && (
+                            <>
+                              {/* Restore Button - Only in deleted tab */}
+                              <button
+                                onClick={() => handleRestoreStudent(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                              >
+                                <RotateCcw className="w-3 h-3 mr-1" />
+                                Restore
+                              </button>
+
+                              {/* Hard Delete Button - Only in deleted tab */}
+                              <button
+                                onClick={() => handleHardDeleteStudent(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                              >
+                                <HardDrive className="w-3 h-3 mr-1" />
+                                Hard Delete
+                              </button>
+                            </>
+                          )}
+
+                          {/* EXPIRED TAB - Only Activate */}
+                          {activeTab === 'expired' && (
+                            <button
+                              onClick={() => handleActivateStudent(student)}
+                              className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                            >
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Activate
+                            </button>
+                          )}
+
+                          {/* ACTIVE TAB - View, Class, Roles, Deactivate */}
+                          {activeTab === 'active' && (
+                            <>
+                              {/* View Button */}
+                              <button
+                                onClick={() => openDetailsModal(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                View
+                              </button>
+
+                              {/* Class Button */}
+                              <button
+                                onClick={() => openClassModal(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                              >
+                                <BookOpen className="w-3 h-3 mr-1" />
+                                Class
+                              </button>
+
+                              {/* Roles Button */}
+                              <button
+                                onClick={() => openRoleModal(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                              >
+                                <UserCog className="w-3 h-3 mr-1" />
+                                Roles
+                              </button>
+
+                              {/* Deactivate Button */}
+                              <button
+                                onClick={() => handleDeactivateStudent(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
+                              >
+                                <Pause className="w-3 h-3 mr-1" />
+                                Deactivate
+                              </button>
+                            </>
+                          )}
+
+                          {/* ALL TAB - Class, Roles, Delete */}
+                          {activeTab === 'all' && (
+                            <>
+                              {/* Class Button */}
+                              <button
+                                onClick={() => openClassModal(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                              >
+                                <BookOpen className="w-3 h-3 mr-1" />
+                                Class
+                              </button>
+
+                              {/* Roles Button */}
+                              <button
+                                onClick={() => openRoleModal(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                              >
+                                <UserCog className="w-3 h-3 mr-1" />
+                                Roles
+                              </button>
+
+                              {/* Delete Button */}
+                              <button
+                                onClick={() => handleDeleteStudent(student)}
+                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                              >
+                                <Trash2 className="w-3 h-3 mr-1" />
+                                Delete
+                              </button>
+                            </>
+                          )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                  ))
+                )}
             </tbody>
           </table>
         </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && pagination.totalPages > 1 && (
+          <div className="mt-6 flex items-center justify-between">
+            <div className="text-sm text-gray-700">
+              Showing {students.length} of {pagination.totalElements} students
+            </div>
+            <div className="flex space-x-2">
+              <button
+                onClick={() => handlePageChange(pagination.currentPage - 1)}
+                disabled={pagination.currentPage === 0}
+                className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span className="px-3 py-2 text-sm font-medium text-gray-700">
+                Page {pagination.currentPage + 1} of {pagination.totalPages}
+              </span>
+              <button
+                onClick={() => handlePageChange(pagination.currentPage + 1)}
+                disabled={pagination.currentPage >= pagination.totalPages - 1}
+                className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </Card>
+
+      {/* Modals */}
+      {showDetailsModal && modalStudent && (
+        <StudentDetailsModal
+          show={showDetailsModal}
+          onClose={closeModals}
+          student={modalStudent}
+        />
+      )}
+
+      {showRoleModal && modalStudent && (
+        <RoleEditorModal
+          show={showRoleModal}
+          onClose={closeModals}
+          user={modalStudent}
+          userType="student"
+          onSuccess={refreshStudents}
+        />
+      )}
+
+      {showClassModal && modalStudent && (
+        <ClassAssignmentModal
+          show={showClassModal}
+          onClose={closeModals}
+          student={modalStudent}
+          onSuccess={refreshStudents}
+        />
+      )}
     </div>
   );
 };
 
 export default StudentsManagement;
-
-
-
-

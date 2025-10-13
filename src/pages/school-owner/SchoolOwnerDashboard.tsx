@@ -9,24 +9,81 @@ import {
   TrendingUp, 
   TrendingDown,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  ClipboardList,
+  CheckCircle
 } from 'lucide-react';
 import StatCard from '../../components/common/StatCard';
 import api from '../../services/api';
 
 interface DashboardStats {
+  // Basic Statistics
   totalStudents?: number;
   totalTeachers?: number;
   totalClasses?: number;
   totalSubjects?: number;
   activeStudents?: number;
   activeTeachers?: number;
+  
+  // Financial Analytics
   totalFeeCollected?: number;
   totalFeePending?: number;
+  totalFeeCollectedThisMonth?: number;
+  totalFeeOverdue?: number;
+  studentsWithPendingFees?: number;
+  studentsWithOverdueFees?: number;
+  
+  // Academic Analytics
   averageAttendancePercentage?: number;
+  averageGPA?: number;
   newStudentsThisMonth?: number;
+  newTeachersThisMonth?: number;
   upcomingExams?: number;
   pendingAssignments?: number;
+  totalExamsScheduled?: number;
+  totalAssignments?: number;
+  
+  // Today's Attendance
+  totalAttendanceMarkedToday?: number;
+  studentsPreseToday?: number;
+  studentsAbsentToday?: number;
+  
+  // Library Analytics
+  totalBooks?: number;
+  booksIssued?: number;
+  booksAvailable?: number;
+  overdueBooks?: number;
+  
+  // Communication Analytics
+  emailsSentThisMonth?: number;
+  smsSentThisMonth?: number;
+  whatsappSentThisMonth?: number;
+  
+  // Recent Activities
+  recentActivities?: Array<{
+    type: string;
+    description: string;
+    timestamp: string;
+    performedBy: string;
+  }>;
+  
+  // Class-wise Analytics
+  classWiseAnalytics?: Array<{
+    className: string;
+    totalStudents: number;
+    averageAttendance: number;
+    averageGPA: number;
+    totalFees: number;
+    collectedFees: number;
+  }>;
+  
+  // Monthly Trends
+  monthlyTrends?: Array<{
+    month: string;
+    newAdmissions: number;
+    feeCollected: number;
+    averageAttendance: number;
+  }>;
 }
 
 const SchoolOwnerDashboard: React.FC = () => {
@@ -52,11 +109,10 @@ const SchoolOwnerDashboard: React.FC = () => {
       const response = await api.get('/api/v1/dashboard/school-owner');
       console.log('📊 Dashboard API response:', response.data);
       
-      // Handle both wrapped and direct response structures
-      const data = response.data.data || response.data;
-      setStats(data);
+      // The API returns DashboardAnalytics directly
+      setStats(response.data);
       
-      console.log('✅ Dashboard stats loaded:', data);
+      console.log('✅ Dashboard stats loaded:', response.data);
     } catch (error: any) {
       console.error('❌ Error loading dashboard stats:', error);
       setError(error.response?.data?.message || error.message || 'Failed to load dashboard data');
@@ -106,6 +162,7 @@ const SchoolOwnerDashboard: React.FC = () => {
             icon={<Users className="text-blue-600" size={24} />}
             trend={stats.newStudentsThisMonth ? { value: stats.newStudentsThisMonth, isPositive: true } : undefined}
             trendLabel={stats.newStudentsThisMonth ? `+${stats.newStudentsThisMonth} this month` : undefined}
+            subtitle={`Active: ${stats.activeStudents || 0}`}
             bgColor="bg-blue-50"
           />
 
@@ -113,6 +170,9 @@ const SchoolOwnerDashboard: React.FC = () => {
             title="Total Teachers"
             value={stats.totalTeachers || 0}
             icon={<GraduationCap className="text-green-600" size={24} />}
+            trend={stats.newTeachersThisMonth ? { value: stats.newTeachersThisMonth, isPositive: true } : undefined}
+            trendLabel={stats.newTeachersThisMonth ? `+${stats.newTeachersThisMonth} this month` : undefined}
+            subtitle={`Active: ${stats.activeTeachers || 0}`}
             bgColor="bg-green-50"
           />
 
@@ -120,6 +180,7 @@ const SchoolOwnerDashboard: React.FC = () => {
             title="Total Classes"
             value={stats.totalClasses || 0}
             icon={<BookOpen className="text-purple-600" size={24} />}
+            subtitle={`Subjects: ${stats.totalSubjects || 0}`}
             bgColor="bg-purple-50"
           />
 
@@ -128,6 +189,8 @@ const SchoolOwnerDashboard: React.FC = () => {
             value={`₹${(stats.totalFeeCollected || 0).toLocaleString()}`}
             icon={<DollarSign className="text-orange-600" size={24} />}
             subtitle={`Pending: ₹${(stats.totalFeePending || 0).toLocaleString()}`}
+            trend={stats.totalFeeCollectedThisMonth ? { value: stats.totalFeeCollectedThisMonth, isPositive: true } : undefined}
+            trendLabel={stats.totalFeeCollectedThisMonth ? `+₹${stats.totalFeeCollectedThisMonth.toLocaleString()} this month` : undefined}
             bgColor="bg-orange-50"
           />
         </div>
@@ -143,6 +206,9 @@ const SchoolOwnerDashboard: React.FC = () => {
                 <p className="text-2xl font-bold text-gray-800">
                   {stats.averageAttendancePercentage?.toFixed(1) || '0'}%
                 </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Present Today: {stats.studentsPreseToday || 0} | Absent: {stats.studentsAbsentToday || 0}
+                </p>
               </div>
               <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
                 <TrendingUp className="text-blue-600" size={24} />
@@ -156,6 +222,9 @@ const SchoolOwnerDashboard: React.FC = () => {
                 <p className="text-sm text-gray-600 mb-1">Upcoming Exams</p>
                 <p className="text-2xl font-bold text-gray-800">
                   {stats.upcomingExams || 0}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Total Scheduled: {stats.totalExamsScheduled || 0}
                 </p>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -171,9 +240,12 @@ const SchoolOwnerDashboard: React.FC = () => {
                 <p className="text-2xl font-bold text-gray-800">
                   {stats.pendingAssignments || 0}
                 </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Total: {stats.totalAssignments || 0}
+                </p>
               </div>
               <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                <BookOpen className="text-orange-600" size={24} />
+                <ClipboardList className="text-orange-600" size={24} />
               </div>
             </div>
           </div>
@@ -217,6 +289,71 @@ const SchoolOwnerDashboard: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Library Analytics */}
+      {!loading && (stats.totalBooks || stats.booksIssued || stats.booksAvailable) && (
+        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+          <h2 className="text-xl font-semibold text-gray-800 mb-4">Library Analytics</h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-blue-50 p-4 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Total Books</p>
+                  <p className="text-2xl font-bold text-blue-600">{stats.totalBooks || 0}</p>
+                </div>
+                <BookOpen className="text-blue-600" size={24} />
+              </div>
+            </div>
+            <div className="bg-green-50 p-4 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Books Issued</p>
+                  <p className="text-2xl font-bold text-green-600">{stats.booksIssued || 0}</p>
+                </div>
+                <TrendingUp className="text-green-600" size={24} />
+              </div>
+            </div>
+            <div className="bg-purple-50 p-4 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Available</p>
+                  <p className="text-2xl font-bold text-purple-600">{stats.booksAvailable || 0}</p>
+                </div>
+                <CheckCircle className="text-purple-600" size={24} />
+              </div>
+            </div>
+            <div className="bg-orange-50 p-4 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Overdue</p>
+                  <p className="text-2xl font-bold text-orange-600">{stats.overdueBooks || 0}</p>
+                </div>
+                <AlertCircle className="text-orange-600" size={24} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Activities */}
+      {!loading && stats.recentActivities && stats.recentActivities.length > 0 && (
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <h2 className="text-xl font-semibold text-gray-800 mb-4">Recent Activities</h2>
+          <div className="space-y-3">
+            {stats.recentActivities.slice(0, 5).map((activity, index) => (
+              <div key={index} className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-800">{activity.description}</p>
+                  <p className="text-xs text-gray-500">
+                    {activity.type} • {activity.timestamp} • by {activity.performedBy}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
