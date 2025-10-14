@@ -23,13 +23,14 @@ import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
 import SuperAdminDashboard from '../pages/super-admin/SuperAdminDashboard';
 import SchoolManagement from '../pages/super-admin/SchoolManagement';
 import WorkerManagement from '../pages/super-admin/WorkerManagement';
+import RoleManagement from '../pages/super-admin/RoleManagement';
 
 // School Owner Pages
 import SchoolOwnerDashboard from '../pages/school-owner/SchoolOwnerDashboard';
 import StudentsManagement from '../pages/school-owner/StudentsManagement';
 import TeachersManagement from '../pages/school-owner/TeachersManagement';
 import ParentsManagement from '../pages/school-owner/ParentsManagement';
-import ClassesManagement from '../pages/school-owner/ClassesManagement';
+import ClassManagement from '../pages/school-owner/ClassManagement';
 import SubjectsManagement from '../pages/school-owner/SubjectsManagement';
 import AttendanceManagement from '../pages/school-owner/AttendanceManagement';
 import AssignmentsManagement from '../pages/school-owner/AssignmentsManagement';
@@ -110,6 +111,7 @@ const AppRoutes: React.FC = () => {
                   <Route path="dashboard" element={<SuperAdminDashboard />} />
                   <Route path="schools" element={<SchoolManagement />} />
                   <Route path="worker-management" element={<WorkerManagement />} />
+                  <Route path="roles" element={<RoleManagement />} />
                   <Route path="*" element={<Navigate to="/super-admin/dashboard" replace />} />
                 </Routes>
               </MainLayout>
@@ -128,7 +130,7 @@ const AppRoutes: React.FC = () => {
                   <Route path="students" element={<StudentsManagement />} />
                   <Route path="teachers" element={<TeachersManagement />} />
                   <Route path="parents" element={<ParentsManagement />} />
-                  <Route path="classes" element={<ClassesManagement />} />
+                  <Route path="classes" element={<ClassManagement />} />
                   <Route path="subjects" element={<SubjectsManagement />} />
                   <Route path="attendance" element={<AttendanceManagement />} />
                   <Route path="assignments" element={<AssignmentsManagement />} />

@@ -20,8 +20,9 @@ const SuperAdminSidebar: React.FC = () => {
 
   const menuItems = [
     { label: 'Dashboard', path: '/super-admin/dashboard', icon: LayoutDashboard, badge: null },
-    { label: 'Schools', path: '/super-admin/schools', icon: Building2, badge: '12' },
-    { label: 'Worker Management', path: '/super-admin/worker-management', icon: Users, badge: 'New' },
+    { label: 'User Management', path: '/super-admin/schools', icon: Users, badge: null },
+    { label: 'Worker Management', path: '/super-admin/worker-management', icon: Building2, badge: null },
+    { label: 'Role Management', path: '/super-admin/roles', icon: Shield, badge: null },
     { label: 'Analytics', path: '/super-admin/analytics', icon: BarChart3, badge: null },
     { label: 'System', path: '/super-admin/system', icon: Database, badge: '!' },
   ];
