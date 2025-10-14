@@ -408,19 +408,7 @@ const WorkerManagement: React.FC = () => {
   return (
     <div className="p-4">
       {/* Header Section - Exact match to Thymeleaf */}
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h1 className="text-1xl font-medium text-gray-900 mb-2">User Management</h1>
-          <p className="text-sm text-gray-600">Manage all users in your school(Students, Teachers, And Parents)</p>
-        </div>
-        <Button 
-          onClick={handleAddStudent}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2"
-        >
-          <Plus className="w-5 h-5" />
-          Add New User
-        </Button>
-      </div>
+    
 
       {/* School Owner Selection for Super Admin */}
       <div className="mb-6">
@@ -480,14 +468,21 @@ const WorkerManagement: React.FC = () => {
             </div>
             {selectedSchoolOwner && (
               <div className="flex-1">
-                <div className="bg-white border border-gray-200 rounded-lg p-3">
-                  <p className="text-sm font-medium text-gray-900">
-                    Selected: {selectedSchoolOwner.name}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {selectedSchoolOwner.email} | {selectedSchoolOwner.phoNo}
-                  </p>
+               <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold">
+                    {selectedSchoolOwner.name.charAt(0)}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900 text-sm">
+                      {selectedSchoolOwner.name}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {selectedSchoolOwner.email}
+                    </p>
+                  </div>
                 </div>
+              </div>
               </div>
             )}
           </div>
@@ -705,22 +700,19 @@ const WorkerManagement: React.FC = () => {
                           {/* DELETED TAB - Only Restore and Hard Delete */}
                           {activeTab === 'deleted' && (
                             <>
-                              {/* Restore Button - Only in deleted tab */}
                               <button
                                 onClick={() => handleRestoreStudent(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                                className="group px-3 py-1.5 bg-green-50 hover:bg-green-100 text-green-700 hover:text-green-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-green-200"
                               >
-                                <RotateCcw className="w-3 h-3 mr-1" />
+                                <RotateCcw className="w-3 h-3 group-hover:rotate-180 transition-transform duration-300" />
                                 Restore
                               </button>
-
-                              {/* Hard Delete Button - Only in deleted tab */}
                               <button
                                 onClick={() => handleHardDeleteStudent(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                                className="group px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 hover:text-red-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-red-200"
                               >
-                                <HardDrive className="w-3 h-3 mr-1" />
-                                Hard Delete
+                                <HardDrive className="w-3 h-3 group-hover:animate-pulse" />
+                                Permanent
                               </button>
                             </>
                           )}
@@ -729,9 +721,9 @@ const WorkerManagement: React.FC = () => {
                           {activeTab === 'expired' && (
                             <button
                               onClick={() => handleActivateStudent(student)}
-                              className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                              className="group px-3 py-1.5 bg-green-50 hover:bg-green-100 text-green-700 hover:text-green-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-green-200"
                             >
-                              <CheckCircle className="w-3 h-3 mr-1" />
+                              <CheckCircle className="w-3 h-3 group-hover:scale-110 transition-transform" />
                               Activate
                             </button>
                           )}
@@ -739,42 +731,38 @@ const WorkerManagement: React.FC = () => {
                           {/* ACTIVE TAB - View, Class, Roles, Deactivate */}
                           {activeTab === 'active' && (
                             <>
-                              {/* View Button */}
                               <button
                                 onClick={() => openDetailsModal(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                className="group px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-indigo-200"
                               >
-                                <Eye className="w-3 h-3 mr-1" />
+                                <Eye className="w-3 h-3" />
                                 View
                               </button>
-
-                              {/* Class Button - Only for Students */}
+                              
                               {isStudent(student) && (
                                 <button
                                   onClick={() => openClassModal(student)}
-                                  className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                                  className="group px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-purple-200"
                                 >
-                                  <BookOpen className="w-3 h-3 mr-1" />
+                                  <BookOpen className="w-3 h-3" />
                                   Class
                                 </button>
                               )}
-
-                              {/* Roles Button */}
+                              
                               <button
                                 onClick={() => openRoleModal(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                className="group px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-blue-200"
                               >
-                                <UserCog className="w-3 h-3 mr-1" />
+                                <UserCog className="w-3 h-3" />
                                 Roles
                               </button>
-
-                              {/* Deactivate Button */}
+                              
                               <button
                                 onClick={() => handleDeactivateStudent(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
+                                className="group px-3 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 hover:text-orange-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-orange-200"
                               >
-                                <Pause className="w-3 h-3 mr-1" />
-                                Deactivate
+                                <Pause className="w-3 h-3" />
+                                Pause
                               </button>
                             </>
                           )}
@@ -782,32 +770,29 @@ const WorkerManagement: React.FC = () => {
                           {/* ALL TAB - Class, Roles, Delete */}
                           {activeTab === 'all' && (
                             <>
-                              {/* Class Button - Only for Students */}
                               {isStudent(student) && (
                                 <button
                                   onClick={() => openClassModal(student)}
-                                  className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                                  className="group px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-purple-200"
                                 >
-                                  <BookOpen className="w-3 h-3 mr-1" />
+                                  <BookOpen className="w-3 h-3" />
                                   Class
                                 </button>
                               )}
-
-                              {/* Roles Button */}
+                              
                               <button
                                 onClick={() => openRoleModal(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                className="group px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-blue-200"
                               >
-                                <UserCog className="w-3 h-3 mr-1" />
+                                <UserCog className="w-3 h-3" />
                                 Roles
                               </button>
-
-                              {/* Delete Button */}
+                              
                               <button
                                 onClick={() => handleDeleteStudent(student)}
-                                className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                                className="group px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 hover:text-red-800 font-semibold text-xs rounded-lg transition-all duration-200 flex items-center gap-1 border border-red-200"
                               >
-                                <Trash2 className="w-3 h-3 mr-1" />
+                                <Trash2 className="w-3 h-3" />
                                 Delete
                               </button>
                             </>
