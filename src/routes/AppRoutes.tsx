@@ -21,7 +21,7 @@ import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
 
 // Super Admin Pages
 import SuperAdminDashboard from '../pages/super-admin/SuperAdminDashboard';
-import SchoolsManagement from '../pages/super-admin/SchoolsManagement';
+import SchoolManagement from '../pages/super-admin/SchoolManagement';
 import WorkerManagement from '../pages/super-admin/WorkerManagement';
 
 // School Owner Pages
@@ -108,7 +108,7 @@ const AppRoutes: React.FC = () => {
               <MainLayout>
                 <Routes>
                   <Route path="dashboard" element={<SuperAdminDashboard />} />
-                  <Route path="schools" element={<SchoolsManagement />} />
+                  <Route path="schools" element={<SchoolManagement />} />
                   <Route path="worker-management" element={<WorkerManagement />} />
                   <Route path="*" element={<Navigate to="/super-admin/dashboard" replace />} />
                 </Routes>
