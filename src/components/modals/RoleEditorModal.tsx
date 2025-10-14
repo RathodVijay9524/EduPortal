@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, Check, Loader2 } from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
 import api from '../../services/api';
+import useConfirmation from '../../hooks/useConfirmation';
 
 interface Role {
   id: number;
@@ -34,6 +36,9 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
   const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Custom confirmation hook
+  const { confirm, ConfirmationModal } = useConfirmation();
 
   useEffect(() => {
     if (show) {
@@ -96,6 +101,31 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
       return;
     }
 
+    // Show confirmation dialog before updating roles
+    const currentRoles = user.roles.map(role => typeof role === 'string' ? role : role.name);
+    const newRoles = Array.from(selectedRoles);
+    const rolesChanged = JSON.stringify(currentRoles.sort()) !== JSON.stringify(newRoles.sort());
+
+    if (rolesChanged) {
+      confirm(
+        `Are you sure you want to update roles for ${user.name}? This will change their current roles to: ${newRoles.join(', ')}`,
+        async () => {
+          await performRoleUpdate();
+        },
+        {
+          title: 'Update User Roles',
+          confirmText: 'Update Roles',
+          cancelText: 'Cancel',
+          type: 'warning'
+        }
+      );
+    } else {
+      // No changes, just close
+      onClose();
+    }
+  };
+
+  const performRoleUpdate = async () => {
     try {
       setLoading(true);
       setError(null);
@@ -111,20 +141,35 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
         roles: Array.from(selectedRoles)  // Role names as strings
       };
 
-      console.log('Updating roles with data:', requestBody);
-
       const response = await api.put(`/api/v1/workers/${user.id}`, requestBody);
-
-      console.log('Role update response:', response.data);
       
-      alert('✅ Roles updated successfully!');
-      onSuccess?.();
-      onClose();
+      // Check if the response indicates success
+      if (response.status === 200 || response.status === 201 || response.data?.message === 'success') {
+        toast.success('Roles updated successfully!');
+        
+        // Delay closing the modal so the toast is visible
+        setTimeout(() => {
+          onSuccess?.();
+          onClose();
+        }, 1500);
+      } else {
+        throw new Error(response.data?.message || 'Failed to update roles');
+      }
     } catch (error: any) {
       console.error('Error updating roles:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to update roles';
-      setError(errorMessage);
-      alert(`❌ Failed to update roles: ${errorMessage}`);
+      // Only show error if it's not a success message
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to update roles';
+      if (errorMessage.toLowerCase() !== 'success') {
+        setError(errorMessage);
+        toast.error(`Failed to update roles: ${errorMessage}`);
+      } else {
+        // Backend returned success in error response
+        toast.success('Roles updated successfully!');
+        setTimeout(() => {
+          onSuccess?.();
+          onClose();
+        }, 1500);
+      }
     } finally {
       setLoading(false);
     }
@@ -133,7 +178,8 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <>
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">Manage Roles</h2>
@@ -165,7 +211,7 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
 
           <div className="space-y-3">
             <label className="block text-sm font-medium text-gray-700">
-              Select Roles
+              Select Roles for {userType === 'student' ? 'Student' : userType === 'teacher' ? 'Teacher' : 'Parent'}
             </label>
             
             {loading && availableRoles.length === 0 ? (
@@ -228,7 +274,58 @@ const RoleEditorModal: React.FC<RoleEditorModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+      </div>
+      
+      {/* Toast Notifications - Outside modal with higher z-index */}
+      <Toaster
+        position="top-center"
+        reverseOrder={false}
+        gutter={8}
+        containerStyle={{
+          zIndex: 10000,
+        }}
+        toastOptions={{
+          duration: 5000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+            borderRadius: '10px',
+            padding: '16px 24px',
+            fontSize: '15px',
+            fontWeight: '500',
+            zIndex: 10000,
+            boxShadow: '0 10px 40px rgba(0, 0, 0, 0.3)',
+          },
+          success: {
+            duration: 3000,
+            style: {
+              background: '#10b981',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#10b981',
+            },
+          },
+          error: {
+            duration: 5000,
+            style: {
+              background: '#ef4444',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#ef4444',
+            },
+          },
+        }}
+      />
+      
+      {/* Custom Confirmation Modal */}
+      <ConfirmationModal />
+    </>
   );
 };
 

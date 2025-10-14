@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Eye, Trash2, Users, CheckCircle, X, Clock, BookOpen, UserCog, Pause, RotateCcw, HardDrive } from 'lucide-react';
+import { Search, Eye, Trash2, Users, CheckCircle, X, Clock, BookOpen, UserCog, Pause, RotateCcw, HardDrive } from 'lucide-react';
 import AddUserModal from '../../components/modals/AddUserModal';
 import api from '../../services/api';
-import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
 import Input from '../../components/common/Input';
 import Badge from '../../components/common/Badge';
+import toast, { Toaster } from 'react-hot-toast';
+import useConfirmation from '../../hooks/useConfirmation';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { selectUser } from '../../store/slices/authSlice';
 import {
@@ -22,9 +23,8 @@ import {
 import {
   fetchSchoolOwners,
   setSelectedSchoolOwner,
-  clearError as clearUserError,
 } from '../../store/slices/userSlice';
-import type { Student, StudentFilters } from '../../store/slices/studentsSlice';
+import type { Student } from '../../store/slices/studentsSlice';
 import StudentDetailsModal from '../../components/modals/StudentDetailsModal';
 import RoleEditorModal from '../../components/modals/RoleEditorModal';
 import ClassAssignmentModal from '../../components/modals/ClassAssignmentModal';
@@ -32,6 +32,7 @@ import ClassAssignmentModal from '../../components/modals/ClassAssignmentModal';
 const WorkerManagement: React.FC = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
+  const { confirm, ConfirmationModal } = useConfirmation();
   const { 
     students, 
     loading, 
@@ -64,18 +65,21 @@ const WorkerManagement: React.FC = () => {
 
   // Filter students by active tab (status) and selected role
   const filteredStudents = students.filter(worker => {
+    // Check for both isDeleted and deleted properties for compatibility
+    const isDeleted = worker.isDeleted || (worker as any).deleted || false;
+    
     // First filter by status tab (All, Active, Deleted, Expired)
     let matchesStatus = true;
     if (activeTab !== 'all') {
       switch (activeTab) {
         case 'active':
-          matchesStatus = !worker.deleted && worker.accountStatus?.isActive === true;
+          matchesStatus = !isDeleted && worker.accountStatus?.isActive === true;
           break;
         case 'deleted':
-          matchesStatus = worker.deleted === true;
+          matchesStatus = isDeleted === true;
           break;
         case 'expired':
-          matchesStatus = !worker.deleted && worker.accountStatus?.isActive === false;
+          matchesStatus = !isDeleted && worker.accountStatus?.isActive === false;
           break;
         default:
           matchesStatus = true;
@@ -178,27 +182,29 @@ const WorkerManagement: React.FC = () => {
     }
   };
 
-  const handleAddStudent = () => {
-    setShowAddUserModal(true);
-  };
-
   const handleCreateUser = async (userData: any) => {
     try {
       const response = await api.post('/api/v1/workers', userData);
       
       if (response.status === 200 || response.status === 201) {
-        // Refresh the students list
-        dispatch(fetchStudents(filters));
+        toast.success(`User ${userData.username} created successfully!`);
         
-        // Show success message
-        alert(`✅ User created successfully!\n\nUsername: ${userData.username}\nRole: ${userData.roles[0]}`);
+        // Refresh the workers list after a short delay
+        setTimeout(() => {
+          if (selectedSchoolOwner?.id) {
+            dispatch(fetchWorkersBySchoolOwner({ 
+              schoolOwnerId: selectedSchoolOwner.id, 
+              filters 
+            }));
+          }
+        }, 500);
       } else {
         throw new Error(response.data?.message || 'Failed to create user');
       }
     } catch (error: any) {
       console.error('Error creating user:', error);
       const errorMessage = error.response?.data?.message || error.message || 'Failed to create user';
-      alert(`❌ Error: ${errorMessage}`);
+      toast.error(`Failed to create user: ${errorMessage}`);
       throw error; // Re-throw to let the modal handle the error state
     }
   };
@@ -216,63 +222,153 @@ const WorkerManagement: React.FC = () => {
 
 
   const handleDeleteStudent = async (student: Student) => {
-    if (window.confirm(`Are you sure you want to delete ${student.name}?`)) {
-      try {
-        await dispatch(deleteStudent(student.id));
-        // Refresh the data after soft delete
-        dispatch(fetchStudents(filters));
-      } catch (error) {
-        console.error('Failed to delete student:', error);
+    confirm(
+      `Are you sure you want to soft delete ${student.name}? This user can be restored later from the Deleted tab.`,
+      async () => {
+        try {
+          await dispatch(deleteStudent(student.id));
+          toast.success(`${student.name} has been moved to deleted`);
+          // Refresh the data after soft delete
+          setTimeout(() => {
+            if (selectedSchoolOwner?.id) {
+              dispatch(fetchWorkersBySchoolOwner({ 
+                schoolOwnerId: selectedSchoolOwner.id, 
+                filters 
+              }));
+            }
+          }, 500);
+        } catch (error) {
+          console.error('Failed to delete student:', error);
+          toast.error(`Failed to delete ${student.name}`);
+        }
+      },
+      {
+        title: 'Soft Delete User',
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        type: 'danger'
       }
-    }
+    );
   };
 
   const handleRestoreStudent = async (student: Student) => {
-    if (window.confirm(`Are you sure you want to restore ${student.name}?`)) {
-      try {
-        await dispatch(restoreStudent(student.id));
-        // Refresh the current tab data after restore
-        dispatch(fetchStudents(filters));
-      } catch (error) {
-        console.error('Failed to restore student:', error);
+    confirm(
+      `Are you sure you want to restore ${student.name}? This will move the user back to active status.`,
+      async () => {
+        try {
+          await dispatch(restoreStudent(student.id));
+          toast.success(`${student.name} has been restored successfully`);
+          // Refresh the current tab data after restore
+          setTimeout(() => {
+            if (selectedSchoolOwner?.id) {
+              dispatch(fetchWorkersBySchoolOwner({ 
+                schoolOwnerId: selectedSchoolOwner.id, 
+                filters 
+              }));
+            }
+          }, 500);
+        } catch (error) {
+          console.error('Failed to restore student:', error);
+          toast.error(`Failed to restore ${student.name}`);
+        }
+      },
+      {
+        title: 'Restore User',
+        confirmText: 'Restore',
+        cancelText: 'Cancel',
+        type: 'success'
       }
-    }
+    );
   };
 
   const handleDeactivateStudent = async (student: Student) => {
-    if (window.confirm(`Are you sure you want to deactivate ${student.name}?`)) {
-      try {
-        await dispatch(updateStudentStatus({ id: student.id, isActive: false }));
-        // Refresh the current tab data after deactivation
-        dispatch(fetchStudents(filters));
-      } catch (error) {
-        console.error('Failed to deactivate student:', error);
+    confirm(
+      `Are you sure you want to pause/deactivate ${student.name}? This will move the user to expired/inactive status.`,
+      async () => {
+        try {
+          await dispatch(updateStudentStatus({ id: student.id, isActive: false }));
+          toast.success(`${student.name} has been deactivated`);
+          // Refresh the current tab data after deactivation
+          setTimeout(() => {
+            if (selectedSchoolOwner?.id) {
+              dispatch(fetchWorkersBySchoolOwner({ 
+                schoolOwnerId: selectedSchoolOwner.id, 
+                filters 
+              }));
+            }
+          }, 500);
+        } catch (error) {
+          console.error('Failed to deactivate student:', error);
+          toast.error(`Failed to deactivate ${student.name}`);
+        }
+      },
+      {
+        title: 'Deactivate User',
+        confirmText: 'Deactivate',
+        cancelText: 'Cancel',
+        type: 'warning'
       }
-    }
+    );
   };
 
   const handleActivateStudent = async (student: Student) => {
-    if (window.confirm(`Are you sure you want to activate ${student.name}?`)) {
-      try {
-        await dispatch(updateStudentStatus({ id: student.id, isActive: true }));
-        // Refresh the current tab data after activation
-        dispatch(fetchStudents(filters));
-      } catch (error) {
-        console.error('Failed to activate student:', error);
+    confirm(
+      `Are you sure you want to activate ${student.name}? This will make the user active again.`,
+      async () => {
+        try {
+          await dispatch(updateStudentStatus({ id: student.id, isActive: true }));
+          toast.success(`${student.name} has been activated`);
+          // Refresh the current tab data after activation
+          setTimeout(() => {
+            if (selectedSchoolOwner?.id) {
+              dispatch(fetchWorkersBySchoolOwner({ 
+                schoolOwnerId: selectedSchoolOwner.id, 
+                filters 
+              }));
+            }
+          }, 500);
+        } catch (error) {
+          console.error('Failed to activate student:', error);
+          toast.error(`Failed to activate ${student.name}`);
+        }
+      },
+      {
+        title: 'Activate User',
+        confirmText: 'Activate',
+        cancelText: 'Cancel',
+        type: 'success'
       }
-    }
+    );
   };
 
   const handleHardDeleteStudent = async (student: Student) => {
-    if (window.confirm(`Are you sure you want to PERMANENTLY DELETE ${student.name}? This action cannot be undone!`)) {
-      try {
-        await dispatch(hardDeleteStudent(student.id));
-        // Refresh the current tab data after hard delete
-        dispatch(fetchStudents(filters));
-      } catch (error) {
-        console.error('Failed to hard delete student:', error);
+    confirm(
+      `⚠️ WARNING: Are you sure you want to PERMANENTLY DELETE ${student.name}? This action CANNOT be undone! All data associated with this user will be lost forever.`,
+      async () => {
+        try {
+          await dispatch(hardDeleteStudent(student.id));
+          toast.success(`${student.name} has been permanently deleted`);
+          // Refresh the current tab data after hard delete
+          setTimeout(() => {
+            if (selectedSchoolOwner?.id) {
+              dispatch(fetchWorkersBySchoolOwner({ 
+                schoolOwnerId: selectedSchoolOwner.id, 
+                filters 
+              }));
+            }
+          }, 500);
+        } catch (error) {
+          console.error('Failed to hard delete student:', error);
+          toast.error(`Failed to permanently delete ${student.name}`);
+        }
+      },
+      {
+        title: 'Permanent Delete - No Undo!',
+        confirmText: 'Delete Forever',
+        cancelText: 'Cancel',
+        type: 'danger'
       }
-    }
+    );
   };
 
   // Modal handlers
@@ -300,17 +396,19 @@ const WorkerManagement: React.FC = () => {
   };
 
   const refreshStudents = () => {
-    if (user?.id) {
-      if (searchQuery.trim()) {
-        dispatch(searchStudents(filters));
-      } else {
-        dispatch(fetchStudents(filters));
-      }
+    if (user?.id && selectedSchoolOwner?.id) {
+      dispatch(fetchWorkersBySchoolOwner({ 
+        schoolOwnerId: selectedSchoolOwner.id, 
+        filters 
+      }));
     }
   };
 
   const getStatusBadge = (student: Student) => {
-    if (student.deleted) {
+    // Check for both isDeleted and deleted properties for compatibility
+    const isDeleted = student.isDeleted || (student as any).deleted || false;
+    
+    if (isDeleted) {
       return <Badge variant="error">Deleted</Badge>;
     }
     
@@ -387,11 +485,20 @@ const WorkerManagement: React.FC = () => {
     // Now filter by status within the role-filtered students
     switch (tab) {
       case 'active':
-        return roleFilteredStudents.filter(s => !s.deleted && s.accountStatus?.isActive === true).length;
+        return roleFilteredStudents.filter(s => {
+          const isDeleted = s.isDeleted || (s as any).deleted || false;
+          return !isDeleted && s.accountStatus?.isActive === true;
+        }).length;
       case 'deleted':
-        return roleFilteredStudents.filter(s => s.deleted === true).length;
+        return roleFilteredStudents.filter(s => {
+          const isDeleted = s.isDeleted || (s as any).deleted || false;
+          return isDeleted === true;
+        }).length;
       case 'expired':
-        return roleFilteredStudents.filter(s => !s.deleted && s.accountStatus?.isActive === false).length;
+        return roleFilteredStudents.filter(s => {
+          const isDeleted = s.isDeleted || (s as any).deleted || false;
+          return !isDeleted && s.accountStatus?.isActive === false;
+        }).length;
       case 'all':
       default:
         return roleFilteredStudents.length;
@@ -882,6 +989,56 @@ const WorkerManagement: React.FC = () => {
         onClose={closeModals}
         onSubmit={handleCreateUser}
       />
+
+      {/* Toast Notifications */}
+      <Toaster
+        position="top-center"
+        reverseOrder={false}
+        gutter={8}
+        containerStyle={{
+          zIndex: 10000,
+        }}
+        toastOptions={{
+          duration: 5000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+            borderRadius: '10px',
+            padding: '16px 24px',
+            fontSize: '15px',
+            fontWeight: '500',
+            zIndex: 10000,
+            boxShadow: '0 10px 40px rgba(0, 0, 0, 0.3)',
+          },
+          success: {
+            duration: 3000,
+            style: {
+              background: '#10b981',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#10b981',
+            },
+          },
+          error: {
+            duration: 5000,
+            style: {
+              background: '#ef4444',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#ef4444',
+            },
+          },
+        }}
+      />
+
+      {/* Custom Confirmation Modal */}
+      <ConfirmationModal />
     </div>
   );
 };

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { X, BookOpen, Loader2, Check } from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
 import api from '../../services/api';
 import type { Student } from '../../store/slices/studentsSlice';
+import useConfirmation from '../../hooks/useConfirmation';
 
 interface SchoolClass {
   id: number;
@@ -35,6 +37,9 @@ const ClassAssignmentModal: React.FC<ClassAssignmentModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Custom confirmation hook
+  const { confirm, ConfirmationModal } = useConfirmation();
 
   useEffect(() => {
     if (show) {
@@ -88,6 +93,30 @@ const ClassAssignmentModal: React.FC<ClassAssignmentModalProps> = ({
       return;
     }
 
+    // Show confirmation dialog before assigning class
+    const currentClassName = student.currentClassName || student.class?.className || 'Not assigned';
+    const selectedClassName = classes.find(cls => cls.id === selectedClassId)?.className || 'Unknown';
+    
+    if (currentClassName !== selectedClassName) {
+      confirm(
+        `Are you sure you want to assign ${student.name} to class "${selectedClassName}"? This will change their current class from "${currentClassName}".`,
+        async () => {
+          await performClassAssignment();
+        },
+        {
+          title: 'Assign Class',
+          confirmText: 'Assign Class',
+          cancelText: 'Cancel',
+          type: 'info'
+        }
+      );
+    } else {
+      // No changes, just close
+      onClose();
+    }
+  };
+
+  const performClassAssignment = async () => {
     try {
       setLoading(true);
       setError(null);
@@ -104,20 +133,35 @@ const ClassAssignmentModal: React.FC<ClassAssignmentModalProps> = ({
         parentPhone: student.parentPhone || ''
       };
 
-      console.log('Updating student class with data:', updateData);
-
       const response = await api.put(`/api/v1/workers/${student.id}`, updateData);
 
-      console.log('Class assignment response:', response.data);
-
-      alert(`✅ Class assigned successfully to ${student.name}`);
-      onSuccess?.();
-      onClose();
+      // Check if the response indicates success
+      if (response.status === 200 || response.status === 201 || response.data?.message === 'success') {
+        toast.success(`Class assigned successfully to ${student.name}`);
+        
+        // Delay closing the modal so the toast is visible
+        setTimeout(() => {
+          onSuccess?.();
+          onClose();
+        }, 1500);
+      } else {
+        throw new Error(response.data?.message || 'Failed to update class assignment');
+      }
     } catch (error: any) {
       console.error('Error updating student class:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to update class assignment';
-      setError(errorMessage);
-      alert(`❌ Failed to assign class: ${errorMessage}`);
+      // Only show error if it's not a success message
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to update class assignment';
+      if (errorMessage.toLowerCase() !== 'success') {
+        setError(errorMessage);
+        toast.error(`Failed to assign class: ${errorMessage}`);
+      } else {
+        // Backend returned success in error response
+        toast.success(`Class assigned successfully to ${student.name}`);
+        setTimeout(() => {
+          onSuccess?.();
+          onClose();
+        }, 1500);
+      }
     } finally {
       setLoading(false);
     }
@@ -126,7 +170,8 @@ const ClassAssignmentModal: React.FC<ClassAssignmentModalProps> = ({
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <>
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">Assign Class</h2>
@@ -246,7 +291,58 @@ const ClassAssignmentModal: React.FC<ClassAssignmentModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+      </div>
+      
+      {/* Toast Notifications - Outside modal with higher z-index */}
+      <Toaster
+        position="top-center"
+        reverseOrder={false}
+        gutter={8}
+        containerStyle={{
+          zIndex: 10000,
+        }}
+        toastOptions={{
+          duration: 5000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+            borderRadius: '10px',
+            padding: '16px 24px',
+            fontSize: '15px',
+            fontWeight: '500',
+            zIndex: 10000,
+            boxShadow: '0 10px 40px rgba(0, 0, 0, 0.3)',
+          },
+          success: {
+            duration: 3000,
+            style: {
+              background: '#10b981',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#10b981',
+            },
+          },
+          error: {
+            duration: 5000,
+            style: {
+              background: '#ef4444',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#ef4444',
+            },
+          },
+        }}
+      />
+      
+      {/* Custom Confirmation Modal */}
+      <ConfirmationModal />
+    </>
   );
 };
 

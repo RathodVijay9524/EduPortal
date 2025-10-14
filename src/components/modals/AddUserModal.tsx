@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, UserPlus, Eye, EyeOff, User, Mail, Phone, Lock, BookOpen } from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
 
 interface AddUserModalProps {
   isOpen: boolean;
@@ -94,6 +95,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
     e.preventDefault();
     
     if (!validateForm()) {
+      toast.error('Please fill in all required fields correctly');
       return;
     }
 
@@ -112,6 +114,8 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
 
       await onSubmit(userData);
       
+      toast.success(`User ${formData.name} created successfully!`);
+      
       // Reset form
       setFormData({
         name: '',
@@ -124,9 +128,15 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
         about: ''
       });
       setErrors({});
-      onClose();
-    } catch (error) {
+      
+      // Delay closing the modal so the toast is visible
+      setTimeout(() => {
+        onClose();
+      }, 1500);
+    } catch (error: any) {
       console.error('Error creating user:', error);
+      const errorMessage = error.response?.data?.message || 'Failed to create user';
+      toast.error(`Failed to create user: ${errorMessage}`);
     } finally {
       setLoading(false);
     }
@@ -135,7 +145,8 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <>
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[90vh] flex flex-col">
         {/* Header */}
         <div className="relative bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-t-2xl border-b border-gray-100">
@@ -375,7 +386,55 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
           </div>
         </form>
       </div>
-    </div>
+      </div>
+      
+      {/* Toast Notifications - Outside modal with higher z-index */}
+      <Toaster
+        position="top-center"
+        reverseOrder={false}
+        gutter={8}
+        containerStyle={{
+          zIndex: 10000,
+        }}
+        toastOptions={{
+          duration: 5000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+            borderRadius: '10px',
+            padding: '16px 24px',
+            fontSize: '15px',
+            fontWeight: '500',
+            zIndex: 10000,
+            boxShadow: '0 10px 40px rgba(0, 0, 0, 0.3)',
+          },
+          success: {
+            duration: 3000,
+            style: {
+              background: '#10b981',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#10b981',
+            },
+          },
+          error: {
+            duration: 5000,
+            style: {
+              background: '#ef4444',
+              color: '#fff',
+              zIndex: 10000,
+            },
+            iconTheme: {
+              primary: '#fff',
+              secondary: '#ef4444',
+            },
+          },
+        }}
+      />
+    </>
   );
 };
 
