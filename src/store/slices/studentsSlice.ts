@@ -218,7 +218,8 @@ export const updateStudent = createAsyncThunk(
 export const deleteStudent = createAsyncThunk(
   'students/deleteStudent',
   async (id: number) => {
-    await api.delete(`/api/v1/workers/${id}`);
+    // Use soft delete endpoint from Thymeleaf code: GET /api/v1/workers/soft/{id}
+    await api.get(`/api/v1/workers/soft/${id}`);
     return id;
   }
 );
@@ -226,7 +227,8 @@ export const deleteStudent = createAsyncThunk(
 export const restoreStudent = createAsyncThunk(
   'students/restoreStudent',
   async (id: number) => {
-    await api.patch(`/api/v1/workers/${id}/restore`);
+    // Use restore endpoint from Thymeleaf code: GET /api/v1/workers/restore/{id}
+    await api.get(`/api/v1/workers/restore/${id}`);
     return id;
   }
 );
