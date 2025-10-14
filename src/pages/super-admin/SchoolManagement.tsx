@@ -21,17 +21,17 @@ import {
 } from '../../store/slices/schoolSlice';
 import type { School } from '../../store/slices/schoolSlice';
 import SchoolDetailsModal from '../../components/modals/SchoolDetailsModal';
-import RoleEditorModal from '../../components/modals/RoleEditorModal';
+import UserRoleEditorModal from '../../components/modals/UserRoleEditorModal';
 
 const SchoolManagement: React.FC = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
   const { confirm, ConfirmationModal } = useConfirmation();
-  const { 
+  const {
     schools, 
     allUsers,
-    loading, 
-    error, 
+    loading,
+    error,
     pagination, 
     filters
   } = useAppSelector(state => state.schools);
@@ -65,17 +65,17 @@ const SchoolManagement: React.FC = () => {
         case 'active':
           tabFilters.isDeleted = false;
           tabFilters.isActive = true;
-          break;
+        break;
         case 'deleted':
           tabFilters.isDeleted = true;
-          break;
+        break;
         case 'expired':
           tabFilters.isDeleted = false;
           tabFilters.isActive = false;
-          break;
-        default:
+        break;
+      default:
           // All users - no status filter
-          break;
+        break;
       }
 
       dispatch(setFilters(tabFilters));
@@ -124,26 +124,16 @@ const SchoolManagement: React.FC = () => {
       `Are you sure you want to soft delete ${school.name}? This school owner can be restored later from the Deleted tab.`,
       async () => {
         try {
-          await dispatch(deleteSchool(school.id));
+          await dispatch(deleteSchool(school.id)).unwrap();
           toast.success(`${school.name} has been moved to deleted`);
           
           // Refresh the data after soft delete
           setTimeout(() => {
-            const tabFilters: any = { keyword: searchTerm || undefined };
-            if (activeTab === 'active') {
-              tabFilters.isDeleted = false;
-              tabFilters.isActive = true;
-            } else if (activeTab === 'deleted') {
-              tabFilters.isDeleted = true;
-            } else if (activeTab === 'expired') {
-              tabFilters.isDeleted = false;
-              tabFilters.isActive = false;
-            }
-            dispatch(fetchSchools({ ...filters, ...tabFilters }));
+            refreshSchools();
           }, 500);
-        } catch (error) {
+        } catch (error: any) {
           console.error('Failed to delete school:', error);
-          toast.error(`Failed to delete ${school.name}`);
+          toast.error(error || `Failed to delete ${school.name}`);
         }
       },
       {
@@ -160,20 +150,16 @@ const SchoolManagement: React.FC = () => {
       `Are you sure you want to restore ${school.name}? This will move the school owner back to active status.`,
       async () => {
         try {
-          await dispatch(restoreSchool(school.id));
+          await dispatch(restoreSchool(school.id)).unwrap();
           toast.success(`${school.name} has been restored successfully`);
           
           // Refresh the data after restore
           setTimeout(() => {
-            const tabFilters: any = { keyword: searchTerm || undefined };
-            if (activeTab === 'deleted') {
-              tabFilters.isDeleted = true;
-            }
-            dispatch(fetchSchools({ ...filters, ...tabFilters }));
+            refreshSchools();
           }, 500);
-        } catch (error) {
+        } catch (error: any) {
           console.error('Failed to restore school:', error);
-          toast.error(`Failed to restore ${school.name}`);
+          toast.error(error || `Failed to restore ${school.name}`);
         }
       },
       {
@@ -190,21 +176,16 @@ const SchoolManagement: React.FC = () => {
       `Are you sure you want to pause/deactivate ${school.name}? This will move the school owner to expired/inactive status.`,
       async () => {
         try {
-          await dispatch(updateSchoolStatus({ id: school.id, isActive: false }));
+          await dispatch(updateSchoolStatus({ id: school.id, isActive: false })).unwrap();
           toast.success(`${school.name} has been deactivated`);
           
           // Refresh the data after deactivation
           setTimeout(() => {
-            const tabFilters: any = { keyword: searchTerm || undefined };
-            if (activeTab === 'active') {
-              tabFilters.isDeleted = false;
-              tabFilters.isActive = true;
-            }
-            dispatch(fetchSchools({ ...filters, ...tabFilters }));
+            refreshSchools();
           }, 500);
-        } catch (error) {
+        } catch (error: any) {
           console.error('Failed to deactivate school:', error);
-          toast.error(`Failed to deactivate ${school.name}`);
+          toast.error(error || `Failed to deactivate ${school.name}`);
         }
       },
       {
@@ -221,21 +202,16 @@ const SchoolManagement: React.FC = () => {
       `Are you sure you want to activate ${school.name}? This will make the school owner active again.`,
       async () => {
         try {
-          await dispatch(updateSchoolStatus({ id: school.id, isActive: true }));
+          await dispatch(updateSchoolStatus({ id: school.id, isActive: true })).unwrap();
           toast.success(`${school.name} has been activated`);
           
           // Refresh the data after activation
           setTimeout(() => {
-            const tabFilters: any = { keyword: searchTerm || undefined };
-            if (activeTab === 'expired') {
-              tabFilters.isDeleted = false;
-              tabFilters.isActive = false;
-            }
-            dispatch(fetchSchools({ ...filters, ...tabFilters }));
+            refreshSchools();
           }, 500);
-        } catch (error) {
+        } catch (error: any) {
           console.error('Failed to activate school:', error);
-          toast.error(`Failed to activate ${school.name}`);
+          toast.error(error || `Failed to activate ${school.name}`);
         }
       },
       {
@@ -248,21 +224,47 @@ const SchoolManagement: React.FC = () => {
   };
 
   const handleHardDeleteSchool = async (school: School) => {
+    // Check if user is already soft deleted
+    const isDeleted = school.isDeleted || (school as any).deleted || false;
+    
+    if (!isDeleted) {
+      toast.error(`Cannot permanently delete ${school.name}. Please soft delete first from the 'All Users' or 'Active' tab.`);
+      return;
+    }
+
     confirm(
       `⚠️ WARNING: Are you sure you want to PERMANENTLY DELETE ${school.name}? This action CANNOT be undone! All data associated with this school owner will be lost forever.`,
       async () => {
         try {
-          await dispatch(hardDeleteSchool(school.id));
+          await dispatch(hardDeleteSchool(school.id)).unwrap();
           toast.success(`${school.name} has been permanently deleted`);
           
           // Refresh the data after hard delete
           setTimeout(() => {
-            const tabFilters: any = { keyword: searchTerm || undefined, isDeleted: true };
-            dispatch(fetchSchools({ ...filters, ...tabFilters }));
+            refreshSchools();
           }, 500);
-        } catch (error) {
+        } catch (error: any) {
           console.error('Failed to hard delete school:', error);
-          toast.error(`Failed to permanently delete ${school.name}`);
+          
+          // Handle the error message properly
+          let errorMsg = `Failed to permanently delete ${school.name}`;
+          if (typeof error === 'string') {
+            errorMsg = error;
+          } else if (error?.errorMessage) {
+            errorMsg = error.errorMessage;
+          } else if (error?.message) {
+            errorMsg = error.message;
+          }
+          
+          // Check if it's a data integrity violation
+          if (errorMsg.includes('Data integrity violation') || errorMsg.includes('integrity')) {
+            toast.error(
+              `Cannot permanently delete ${school.name}. This user has related data (workers, classes, etc.). Please delete all associated data first or contact administrator.`,
+              { duration: 6000 }
+            );
+          } else {
+            toast.error(`Permanent delete failed: ${errorMsg}`, { duration: 5000 });
+          }
         }
       },
       {
@@ -309,6 +311,8 @@ const SchoolManagement: React.FC = () => {
           break;
       }
       
+      // Refresh both paginated data and all users for counting
+      dispatch(fetchAllUsersForCount());
       dispatch(fetchSchools({ ...filters, ...tabFilters }));
     }
   };
@@ -541,20 +545,20 @@ const SchoolManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Controls */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
-          {/* Search */}
-          <div className="relative flex-1 max-w-md">
-            <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg">🔍</span>
-            <input
-              type="text"
-              placeholder="Search by name, email, or username..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              value={searchTerm}
+        {/* Controls */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+          <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
+            {/* Search */}
+            <div className="relative flex-1 max-w-md">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg">🔍</span>
+              <input
+                type="text"
+                placeholder="Search by name, email, or username..."
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+              />
+            </div>
 
           {/* Role Filter */}
           <div className="relative">
@@ -570,22 +574,22 @@ const SchoolManagement: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+            </div>
 
-          <div className="flex gap-4 items-center">
-            {/* Page Size Selector */}
-            <select
+            <div className="flex gap-4 items-center">
+              {/* Page Size Selector */}
+              <select
               value={pagination.pageSize}
-              onChange={handlePageSizeChange}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              {[3, 5, 10, 15, 20, 25].map(size => (
-                <option key={size} value={size}>{size} per page</option>
-              ))}
-            </select>
+                onChange={handlePageSizeChange}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                {[3, 5, 10, 15, 20, 25].map(size => (
+                  <option key={size} value={size}>{size} per page</option>
+                ))}
+              </select>
 
-            {/* Stats */}
-            <div className="text-sm text-gray-600 bg-gray-100 px-3 py-2 rounded-lg">
+              {/* Stats */}
+              <div className="text-sm text-gray-600 bg-gray-100 px-3 py-2 rounded-lg">
               <span className="font-medium text-gray-900">{getRoleFilteredSchools().length}</span> total users
             </div>
           </div>
@@ -630,18 +634,18 @@ const SchoolManagement: React.FC = () => {
               <X className="w-4 h-4" />
               Deleted ({getTabCount('deleted')})
             </button>
-            <button
+                  <button
               onClick={() => handleTabChange('expired')}
               className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm ${
                 activeTab === 'expired'
                   ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
               <Clock className="w-4 h-4" />
               Expired ({getTabCount('expired')})
-            </button>
-          </nav>
+                  </button>
+            </nav>
         </div>
 
         {/* Loading State */}
@@ -654,10 +658,10 @@ const SchoolManagement: React.FC = () => {
 
         {/* Schools Table */}
         {!loading && (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     User
                   </th>
@@ -673,9 +677,9 @@ const SchoolManagement: React.FC = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
                 {getFilteredSchools().length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
@@ -713,18 +717,18 @@ const SchoolManagement: React.FC = () => {
                       </td>
 
                       {/* STATUS Column */}
-                  <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         {getStatusBadge(school)}
-                  </td>
+                      </td>
 
                       {/* ROLES Column */}
-                  <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         {getRoleBadge(school)}
-                  </td>
+                      </td>
 
                       {/* ACTIONS Column - Tab-specific operations */}
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex space-x-2">
+                        <div className="flex space-x-2">
                           {/* DELETED TAB - Only Restore and Hard Delete */}
                           {activeTab === 'deleted' && (
                             <>
@@ -813,44 +817,44 @@ const SchoolManagement: React.FC = () => {
                               </button>
                             </>
                           )}
-                    </div>
-                  </td>
-                </tr>
+                        </div>
+                      </td>
+                    </tr>
                   ))
                 )}
-            </tbody>
-          </table>
-        </div>
+                </tbody>
+              </table>
+          </div>
         )}
 
         {/* Pagination */}
         {!loading && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 mt-6">
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-700">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 mt-6">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-700">
                 Showing page <span className="font-medium">{pagination.currentPage + 1}</span> of{' '}
                 <span className="font-medium">{pagination.totalPages}</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <button
+            </div>
+            <div className="flex items-center space-x-2">
+              <button
                   onClick={() => handlePageChange(pagination.currentPage)}
                   disabled={pagination.currentPage <= 0}
-                  className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="mr-1">←</span>
-                  Previous
-                </button>
-                <button
+                className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <span className="mr-1">←</span>
+                Previous
+              </button>
+              <button
                   onClick={() => handlePageChange(pagination.currentPage + 2)}
                   disabled={pagination.currentPage >= pagination.totalPages - 1}
-                  className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                  <span className="ml-1">→</span>
-                </button>
-              </div>
+                className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+                <span className="ml-1">→</span>
+              </button>
             </div>
           </div>
+        </div>
         )}
       </Card>
 
@@ -864,11 +868,10 @@ const SchoolManagement: React.FC = () => {
       )}
 
       {showRoleModal && modalSchool && (
-        <RoleEditorModal
+        <UserRoleEditorModal
           show={showRoleModal}
           onClose={closeModals}
           user={modalSchool}
-          userType="student"
           onSuccess={refreshSchools}
         />
       )}

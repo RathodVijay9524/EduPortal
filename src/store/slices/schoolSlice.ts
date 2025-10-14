@@ -207,7 +207,7 @@ export const deleteSchool = createAsyncThunk(
   'schools/deleteSchool',
   async (id: number, { rejectWithValue }) => {
     try {
-      await api.get(`/api/v1/workers/soft/${id}`);
+      await api.delete(`/api/users/${id}`);
       return id;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to delete school');
@@ -220,7 +220,7 @@ export const restoreSchool = createAsyncThunk(
   'schools/restoreSchool',
   async (id: number, { rejectWithValue }) => {
     try {
-      await api.get(`/api/v1/workers/restore/${id}`);
+      await api.patch(`/api/users/${id}/restore`);
       return id;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to restore school');
@@ -233,10 +233,24 @@ export const hardDeleteSchool = createAsyncThunk(
   'schools/hardDeleteSchool',
   async (id: number, { rejectWithValue }) => {
     try {
-      await api.delete(`/api/v1/workers/${id}`);
+      const response = await api.delete(`/api/users/${id}/permanent`);
       return id;
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to permanently delete school');
+      // Extract the actual error message from the backend response
+      let errorMsg = 'Failed to permanently delete school';
+      if (error.response?.data) {
+        if (typeof error.response.data === 'string') {
+          errorMsg = error.response.data;
+        } else if (error.response.data.errorMessage) {
+          errorMsg = error.response.data.errorMessage;
+        } else if (error.response.data.message) {
+          errorMsg = error.response.data.message;
+        }
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+      
+      return rejectWithValue(errorMsg);
     }
   }
 );
@@ -246,7 +260,7 @@ export const updateSchoolStatus = createAsyncThunk(
   'schools/updateSchoolStatus',
   async ({ id, isActive }: { id: number; isActive: boolean }, { rejectWithValue }) => {
     try {
-      await api.patch(`/api/v1/workers/${id}/status`, null, {
+      await api.patch(`/api/users/${id}/status`, null, {
         params: { isActive }
       });
       return { id, isActive };
