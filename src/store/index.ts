@@ -7,6 +7,7 @@ import schoolSlice from './slices/schoolSlice';
 import roleSlice from './slices/roleSlice';
 import classSlice from './slices/classSlice';
 import subjectSlice from './slices/subjectSlice';
+import customFieldSlice from './slices/customFieldSlice';
 
 export const store = configureStore({
   reducer: {
@@ -18,6 +19,7 @@ export const store = configureStore({
     roles: roleSlice,
     classes: classSlice,
     subjects: subjectSlice,
+    customFields: customFieldSlice,
   },
 });
 

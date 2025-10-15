@@ -32,6 +32,7 @@ import TeachersManagement from '../pages/school-owner/TeachersManagement';
 import ParentsManagement from '../pages/school-owner/ParentsManagement';
 import ClassManagement from '../pages/school-owner/ClassManagement';
 import SubjectsManagement from '../pages/school-owner/SubjectsManagement';
+import CustomFieldManagement from '../pages/school-owner/CustomFieldManagement';
 import AttendanceManagement from '../pages/school-owner/AttendanceManagement';
 import AssignmentsManagement from '../pages/school-owner/AssignmentsManagement';
 import GradesManagement from '../pages/school-owner/GradesManagement';
@@ -132,6 +133,7 @@ const AppRoutes: React.FC = () => {
                   <Route path="parents" element={<ParentsManagement />} />
                   <Route path="classes" element={<ClassManagement />} />
                   <Route path="subjects" element={<SubjectsManagement />} />
+                  <Route path="custom-fields" element={<CustomFieldManagement />} />
                   <Route path="attendance" element={<AttendanceManagement />} />
                   <Route path="assignments" element={<AssignmentsManagement />} />
                   <Route path="grades" element={<GradesManagement />} />

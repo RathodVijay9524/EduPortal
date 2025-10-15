@@ -14,6 +14,7 @@ import {
   Settings,
   School,
   ChevronRight,
+  Settings2,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { selectUser } from '../../store/slices/authSlice';
@@ -27,6 +28,7 @@ const SchoolOwnerSidebar: React.FC = () => {
     { label: 'Users', path: '/school-owner/students', icon: Users },
     { label: 'Classes', path: '/school-owner/classes', icon: BookOpen },
     { label: 'Subjects', path: '/school-owner/subjects', icon: FileText },
+    { label: 'Custom Fields', path: '/school-owner/custom-fields', icon: Settings2 },
     { label: 'Attendance', path: '/school-owner/attendance', icon: Calendar },
     { label: 'Assignments', path: '/school-owner/assignments', icon: ClipboardList },
     { label: 'Grades', path: '/school-owner/grades', icon: BarChart3 },

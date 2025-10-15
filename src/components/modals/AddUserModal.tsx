@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, UserPlus, Eye, EyeOff, User, Mail, Phone, Lock, BookOpen } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { fetchCustomFieldsByEntityType, saveBulkCustomFieldValues, type CustomField, type CustomFieldValueRequest, type EntityType } from '../../store/slices/customFieldSlice';
+import SimpleFormRenderer from '../forms/SimpleFormRenderer';
 
 interface AddUserModalProps {
   isOpen: boolean;
@@ -9,6 +12,8 @@ interface AddUserModalProps {
 }
 
 const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }) => {
+  const dispatch = useAppDispatch();
+  
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -24,13 +29,42 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, any>>({});
+  const [showCustomFields, setShowCustomFields] = useState(false);
 
   const roleOptions = [
     { value: 'ROLE_STUDENT', label: 'Student', description: 'For students enrolled in classes' },
     { value: 'ROLE_TEACHER', label: 'Teacher', description: 'For teaching staff members' },
     { value: 'ROLE_PARENT', label: 'Parent', description: 'For parents of students' },
-    { value: 'ROLE_MANAGER', label: 'Manager', description: 'For administrative staff' }
+    { value: 'ROLE_MANAGER', label: 'Manager', description: 'For administrative staff' },
+    { value: 'ROLE_WORKER', label: 'Worker', description: 'For school workers and support staff' }
   ];
+
+  // Fetch custom fields when role changes - Use WORKER entity for all user types
+  useEffect(() => {
+    const fetchCustomFields = async () => {
+      // Always fetch WORKER entity custom fields for all user registrations
+      try {
+        console.log('🔄 AddUserModal: Fetching custom fields for worker...');
+        const result = await dispatch(fetchCustomFieldsByEntityType('worker'));
+        
+        if (fetchCustomFieldsByEntityType.fulfilled.match(result)) {
+          console.log('✅ AddUserModal: Custom fields fetched:', result.payload);
+          const fields = result.payload || [];
+          console.log('📋 AddUserModal: Fields data:', fields.map(f => ({ id: f.id, name: f.fieldName, active: f.active, visible: f.visible })));
+          setCustomFields(fields);
+          setShowCustomFields(true);
+        } else {
+          console.log('❌ AddUserModal: Failed to fetch custom fields:', result);
+        }
+      } catch (error) {
+        console.error('❌ AddUserModal: Error fetching custom fields:', error);
+      }
+    };
+
+    fetchCustomFields();
+  }, [formData.selectedRole, dispatch]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -112,7 +146,23 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
         isDeleted: false
       };
 
-      await onSubmit(userData);
+      const createdUser = await onSubmit(userData);
+      
+      // Save custom fields for all user types (using WORKER entity)
+      if (customFields.length > 0 && createdUser?.id) {
+        const customFieldValuesToSave: CustomFieldValueRequest[] = customFields
+          .filter(field => customFieldValues[field.fieldKey] !== undefined && customFieldValues[field.fieldKey] !== '')
+          .map(field => ({
+            customFieldId: field.id,
+            entityId: createdUser.id,
+            entityType: 'worker',
+            fieldValue: String(customFieldValues[field.fieldKey])
+          }));
+
+        if (customFieldValuesToSave.length > 0) {
+          await dispatch(saveBulkCustomFieldValues(customFieldValuesToSave));
+        }
+      }
       
       toast.success(`User ${formData.name} created successfully!`);
       
@@ -127,6 +177,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
         selectedRole: 'ROLE_STUDENT',
         about: ''
       });
+      setCustomFieldValues({});
       setErrors({});
       
       // Delay closing the modal so the toast is visible
@@ -147,7 +198,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
   return (
     <>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[90vh] flex flex-col">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[95vh] flex flex-col">
         {/* Header */}
         <div className="relative bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-t-2xl border-b border-gray-100">
           <button
@@ -168,8 +219,8 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 p-6">
-          <div className="flex-1 space-y-6 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 p-6 overflow-hidden">
+          <div className="flex-1 space-y-6 overflow-y-auto pr-2">
           {/* Basic Information - 3 Columns */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Name */}
@@ -352,6 +403,23 @@ const AddUserModal: React.FC<AddUserModalProps> = ({ isOpen, onClose, onSubmit }
             </div>
             {errors.selectedRole && <p className="text-red-500 text-xs mt-1">{errors.selectedRole}</p>}
           </div>
+
+          {/* Custom Fields Section - Show for all user types */}
+          {showCustomFields && customFields.length > 0 && (
+            <div className="space-y-4">
+              <div className="border-t border-gray-200 pt-4">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  Additional Registration Details ({customFields.length} fields)
+                </h3>
+                <SimpleFormRenderer
+                  fields={customFields}
+                  values={customFieldValues}
+                  onChange={setCustomFieldValues}
+                  errors={errors}
+                />
+              </div>
+            </div>
+          )}
 
           {/* About Section */}
         
